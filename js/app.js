@@ -449,7 +449,7 @@ function renderInvoicesList() {
                     <span>Duplicate Invoice</span>
                   </div>
                   ${inv.status !== 'PAID' ? `
-                    <div class="px-3 py-2 hover:bg-emerald-50 flex items-center gap-2 text-body-sm text-emerald-700 cursor-pointer" onclick="openPaymentModal('${inv.id}')">
+                    <div class="px-3 py-2 hover:bg-obsidian-50 flex items-center gap-2 text-body-sm text-obsidian-700 cursor-pointer" onclick="openPaymentModal('${inv.id}')">
                       <span class="material-symbols-outlined text-[16px]">payments</span>
                       <span>Record Payment</span>
                     </div>
@@ -499,8 +499,8 @@ function batchDelete() {
 
 function getStatusBadgeHTML(status) {
   if (status === 'PAID') {
-    return `<span class="bg-emerald-50 text-emerald-800 font-label-sm text-[11px] px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 border border-emerald-200">
-      <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span> PAID
+    return `<span class="bg-obsidian-50 text-obsidian-800 font-label-sm text-[11px] px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 border border-obsidian-200">
+      <span class="w-1.5 h-1.5 rounded-full bg-obsidian-600"></span> PAID
     </span>`;
   } else if (status === 'OVERDUE') {
     return `<span class="bg-red-50 text-red-700 font-label-sm text-[11px] px-2.5 py-1 rounded-full font-bold inline-flex items-center gap-1 border border-red-200">
@@ -1837,13 +1837,13 @@ function renderInvoiceDetail(invId) {
     if (inv.status === 'PAID' && inv.settlementDetails) {
       settlementCard.innerHTML = `
         <div class="flex items-start gap-space-sm">
-          <div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+          <div class="w-9 h-9 rounded-full bg-obsidian-100 text-obsidian-800 flex items-center justify-center shrink-0 mt-0.5">
             <span class="material-symbols-outlined text-[20px]">account_balance_wallet</span>
           </div>
           <div class="flex flex-col min-w-0 flex-1">
             <div class="flex items-center justify-between">
               <span class="font-label-lg text-label-lg text-on-surface font-bold">Full Payment Received</span>
-              <span class="font-label-lg text-label-lg text-emerald-700 font-bold font-tabular">${formatINR(inv.grandTotal)}</span>
+              <span class="font-label-lg text-label-lg text-obsidian-700 font-bold font-tabular">${formatINR(inv.grandTotal)}</span>
             </div>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
               Settled via ${inv.settlementDetails.paymentMode} (Ref: <span class="font-mono font-bold text-on-surface">${inv.settlementDetails.referenceNumber}</span>)
@@ -1852,7 +1852,7 @@ function renderInvoiceDetail(invId) {
               <span class="material-symbols-outlined text-[14px]">event</span>
               <span>${inv.settlementDetails.settlementDate}</span>
               <span class="mx-1">•</span>
-              <span class="text-emerald-700 font-bold">Auto-Reconciled</span>
+              <span class="text-obsidian-700 font-bold">Auto-Reconciled</span>
             </div>
           </div>
         </div>
@@ -1880,7 +1880,7 @@ function renderInvoiceDetail(invId) {
             </div>
             ${isPartial ? `
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
-                Paid so far: <strong class="text-emerald-700">${formatINR(inv.paidAmount)}</strong> of ${formatINR(inv.grandTotal)}
+                Paid so far: <strong class="text-obsidian-700">${formatINR(inv.paidAmount)}</strong> of ${formatINR(inv.grandTotal)}
               </p>
             ` : `
               <p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
@@ -1888,7 +1888,7 @@ function renderInvoiceDetail(invId) {
               </p>
             `}
             <div class="flex items-center gap-2 mt-3 flex-wrap">
-              <button class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-label-sm text-label-sm font-bold transition-all shadow-sm flex items-center gap-1" onclick="openPaymentModal('${inv.id}')">
+              <button class="px-3.5 py-1.5 rounded-lg bg-obsidian-600 hover:bg-obsidian-700 text-white font-label-sm text-label-sm font-bold transition-all shadow-sm flex items-center gap-1" onclick="openPaymentModal('${inv.id}')">
                 <span class="material-symbols-outlined text-[16px]">payments</span>
                 <span>Record Payment</span>
               </button>
@@ -2064,7 +2064,7 @@ function renderQuotationsView() {
   tbody.innerHTML = quotations.map(q => {
     let statusClass = 'bg-surface-container-high text-on-surface-variant';
     if (q.status === 'ACCEPTED') {
-      statusClass = 'bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold';
+      statusClass = 'bg-obsidian-100 text-obsidian-900 border border-obsidian-300 font-bold';
     } else if (q.status === 'PENDING') {
       statusClass = 'bg-amber-100 text-amber-900 border border-amber-300 font-bold';
     } else if (q.status === 'CANCELLED') {
@@ -3006,7 +3006,7 @@ function renderLedgersView() {
               <h3 class="font-label-lg font-bold text-on-surface">${cust.name}</h3>
               <p class="font-mono text-[11px] text-outline">${cust.gstin} • ${cust.state}</p>
             </div>
-            <span class="text-label-sm px-2 py-0.5 rounded-full ${balanceDue > 0 ? 'bg-amber-100 text-amber-800 font-bold' : 'bg-emerald-100 text-emerald-800 font-semibold'}">
+            <span class="text-label-sm px-2 py-0.5 rounded-full ${balanceDue > 0 ? 'bg-amber-100 text-amber-800 font-bold' : 'bg-obsidian-100 text-obsidian-800 font-semibold'}">
               ${balanceDue > 0 ? 'Outstanding Due' : 'Fully Settled'}
             </span>
           </div>
@@ -3022,7 +3022,7 @@ function renderLedgersView() {
             </div>
             <div class="bg-surface-container-low p-2 rounded-lg">
               <span class="text-label-sm text-outline block text-[10px] uppercase">Balance Due</span>
-              <span class="font-bold ${balanceDue > 0 ? 'text-error' : 'text-emerald-700'} text-[13px]">${formatINR(balanceDue, true, 0)}</span>
+              <span class="font-bold ${balanceDue > 0 ? 'text-error' : 'text-obsidian-700'} text-[13px]">${formatINR(balanceDue, true, 0)}</span>
             </div>
           </div>
         </div>
@@ -3120,7 +3120,7 @@ function renderPaymentReceiptsView() {
     const m = (r.paymentMode || '').toLowerCase();
     if (m === 'cash') {
       modeIcon = 'payments';
-      modeBadge = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      modeBadge = 'bg-obsidian-100 text-obsidian-800 dark:bg-obsidian-950/60 dark:text-obsidian-300 border border-obsidian-200 dark:border-obsidian-800';
     } else if (m === 'cheque') {
       modeIcon = 'account_balance';
       modeBadge = 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border border-blue-200 dark:border-blue-800';
@@ -3132,7 +3132,7 @@ function renderPaymentReceiptsView() {
       modeBadge = 'bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-300 border border-amber-200 dark:border-amber-800';
     }
 
-    let statusBadge = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300';
+    let statusBadge = 'bg-obsidian-100 text-obsidian-800 dark:bg-obsidian-950/60 dark:text-obsidian-300';
     if (r.status === 'Partially Settled' || r.status === 'PARTIAL') {
       statusBadge = 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300';
     } else if (r.status === 'Advance' || r.status === 'ADVANCE') {
@@ -4165,10 +4165,10 @@ function updateReqItem(elementId, isValid) {
   if (!el) return;
   const icon = el.querySelector('.material-symbols-outlined');
   if (isValid) {
-    el.className = 'flex items-center gap-2 text-emerald-700 font-semibold text-[12px] transition-colors';
+    el.className = 'flex items-center gap-2 text-obsidian-700 font-semibold text-[12px] transition-colors';
     if (icon) {
       icon.textContent = 'check_circle';
-      icon.className = 'material-symbols-outlined text-[17px] text-emerald-600';
+      icon.className = 'material-symbols-outlined text-[17px] text-obsidian-600';
     }
   } else {
     el.className = 'flex items-center gap-2 text-slate-400 text-[12px] transition-colors';
@@ -4929,9 +4929,9 @@ function handleRefundPartyChange(customerId) {
     if (availableFields) availableFields.classList.add('hidden');
     if (saveBtn) saveBtn.disabled = true;
   } else {
-    if (noticeHeader) noticeHeader.className = 'flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold text-xs';
+    if (noticeHeader) noticeHeader.className = 'flex items-center gap-2 text-obsidian-600 dark:text-obsidian-400 font-bold text-xs';
     if (noticeTitle) noticeTitle.textContent = 'Refund Available';
-    if (noticeMsg) noticeMsg.innerHTML = `Customer has <strong class="text-emerald-600 font-bold">${formatINR(unused)}</strong> unallocated advance credit eligible for immediate refund.`;
+    if (noticeMsg) noticeMsg.innerHTML = `Customer has <strong class="text-obsidian-600 font-bold">${formatINR(unused)}</strong> unallocated advance credit eligible for immediate refund.`;
     if (balanceEl) balanceEl.textContent = formatINR(unused);
     if (availableFields) availableFields.classList.remove('hidden');
     if (amtInput) {
@@ -6377,7 +6377,7 @@ function renderDeliveryChallansView() {
   tbody.innerHTML = challans.map(c => {
     let statusClass = 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300 border-slate-300';
     if (c.status === 'DELIVERED') {
-      statusClass = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
+      statusClass = 'bg-obsidian-50 text-obsidian-700 dark:bg-obsidian-950/60 dark:text-obsidian-300 border-obsidian-200 dark:border-obsidian-800';
     } else if (c.status === 'UNDELIVERED') {
       statusClass = 'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800';
     } else if (c.status === 'RETURNED') {
@@ -7025,7 +7025,7 @@ function viewDeliveryChallanDetail(id) {
         <div class="text-sm font-bold text-on-surface font-mono">${escapeHtml(challan.date)}</div>
         <div class="mt-1">
           <span class="px-2.5 py-1 rounded-full text-[10px] font-bold ${
-            challan.status === 'DELIVERED' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
+            challan.status === 'DELIVERED' ? 'bg-obsidian-100 text-obsidian-800 border border-obsidian-300' :
             challan.status === 'UNDELIVERED' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
             challan.status === 'RETURNED' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
             'bg-purple-100 text-purple-800 border border-purple-300'
@@ -7111,7 +7111,7 @@ function viewDeliveryChallanDetail(id) {
           <p class="whitespace-pre-line">${escapeHtml(challan.terms || '1. Goods dispatched for job work under CGST Rule 55.\n2. Disputed matters subject to Mumbai Jurisdiction.')}</p>
         </div>
         <div class="mt-3 pt-2 border-t border-outline-variant/20 flex items-center gap-2">
-          <span class="material-symbols-outlined text-[16px] text-emerald-600">verified</span>
+          <span class="material-symbols-outlined text-[16px] text-obsidian-600">verified</span>
           <span class="text-on-surface font-semibold">Digitally verified and stamped for SASMITH TRADERS</span>
         </div>
       </div>
@@ -7250,7 +7250,7 @@ function renderEwaybillsView() {
         </td>
         <td class="py-3 px-3 text-center whitespace-nowrap">
           <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${
-            e.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800' :
+            e.status === 'ACTIVE' ? 'bg-obsidian-50 text-obsidian-700 dark:bg-obsidian-950/60 dark:text-obsidian-300 border border-obsidian-200 dark:border-obsidian-800' :
             'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border border-zinc-200'
           }">
             ${escapeHtml(e.status)}
@@ -7562,7 +7562,7 @@ function submitGenerateEwbForm() {
 // ==============================================
 
 const APP_THEMES = {
-  emerald: { name: 'Emerald', dot: 'bg-emerald-600 ring-emerald-300' },
+  obsidian: { name: 'obsidian', dot: 'bg-obsidian-600 ring-obsidian-300' },
   teal: { name: 'Teal', dot: 'bg-teal-600 ring-teal-300' },
   amber: { name: 'Amber', dot: 'bg-amber-600 ring-amber-300' },
   crimson: { name: 'Crimson', dot: 'bg-rose-700 ring-rose-300' },
@@ -7582,8 +7582,8 @@ function closeThemePaletteDropdown() {
   if (dd) dd.classList.add('hidden');
 }
 
-function setAppTheme(theme = 'emerald') {
-  if (!APP_THEMES[theme]) theme = 'emerald';
+function setAppTheme(theme = 'obsidian') {
+  if (!APP_THEMES[theme]) theme = 'obsidian';
   document.documentElement.setAttribute('data-theme', theme);
   try {
     localStorage.setItem('gst_app_theme', theme);
@@ -7614,9 +7614,9 @@ function setAppTheme(theme = 'emerald') {
 }
 
 function initAppTheme() {
-  let saved = 'emerald';
+  let saved = 'obsidian';
   try {
-    saved = localStorage.getItem('gst_app_theme') || 'emerald';
+    saved = localStorage.getItem('gst_app_theme') || 'obsidian';
   } catch (err) {}
   setAppTheme(saved);
 }
@@ -7991,7 +7991,7 @@ function renderBankingView() {
   tbody.innerHTML = accounts.map(a => {
     const isCash = a.type === 'CASH';
     const icon = isCash ? 'payments' : 'account_balance';
-    const iconBg = isCash ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 border-emerald-100' : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 border-indigo-100';
+    const iconBg = isCash ? 'bg-obsidian-50 text-obsidian-600 dark:bg-obsidian-950/50 border-obsidian-100' : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 border-indigo-100';
 
     return `
       <tr class="hover:bg-surface-container/30 transition-colors group">
