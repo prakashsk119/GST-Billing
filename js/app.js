@@ -983,7 +983,7 @@ function addCatalogItemToInvoice(catId) {
     unit: item.unit,
     rate: item.defaultRate,
     discountPercent: 0,
-    gstRate: item.defaultGstRate || 18
+  gstRate: Number(item.defaultGstRate ?? 18)
   });
 
   renderCreateInvoiceItems();
@@ -1311,7 +1311,7 @@ function recalculateCreateInvoice() {
   let sgstTotal = 0;
   let igstTotal = 0;
 
-  activeCreateInvoiceItems.forEach(item => {
+activeCreateInvoiceItems.forEach((item, idx) => {
     const qty = parseFloat(item.quantity) || 1;
     const rate = parseFloat(item.rate) || 0;
     const discPercent = parseFloat(item.discountPercent) || 0;
@@ -1336,6 +1336,18 @@ function recalculateCreateInvoice() {
     }
 
     taxableSubtotal += lineTaxable;
+    // Update the displayed invoice row immediately
+const row = document.querySelector(
+    `#create-line-items-container tr[data-item-idx="${idx}"]`
+);
+
+if (row && row.cells.length >= 10) {
+    row.cells[7].textContent = formatINR(lineTaxable);
+
+    row.cells[9].textContent = formatINR(
+        lineTaxable + lineGst
+    );
+}
 
     if (isIntraState) {
       const halfTax = lineGst / 2;
@@ -2326,7 +2338,7 @@ function addCatalogItemToQuotation(catId) {
     rate: item.defaultRate,
     taxType: 'Exclusive',
     discountPercent: 0,
-    gstRate: item.defaultGstRate || 18
+ gstRate: Number(item.defaultGstRate ?? 18)
   });
 
   renderCreateQuotationItems();
@@ -2526,7 +2538,7 @@ function recalculateCreateQuotation() {
   let sgstTotal = 0;
   let igstTotal = 0;
 
-  activeCreateQuotationItems.forEach(item => {
+activeCreateQuotationItems.forEach((item, idx) => {
     const qty = parseFloat(item.quantity) || 1;
     const rate = parseFloat(item.rate) || 0;
     const discPercent = parseFloat(item.discountPercent) || 0;
@@ -2549,7 +2561,14 @@ function recalculateCreateQuotation() {
       lineTaxable = gross - disc;
       lineGst = lineTaxable * (gstRate / 100);
     }
+const row = document.querySelector(
+    `#create-quote-items-container tr[data-quote-item-idx="${idx}"]`
+);
 
+if (row && row.cells.length >= 10) {
+    row.cells[7].textContent = formatINR(lineTaxable);
+    row.cells[9].textContent = formatINR(lineTaxable + lineGst);
+}
     taxableSubtotal += lineTaxable;
 
     if (isIntraState) {
@@ -5800,7 +5819,7 @@ function recalculateCreateProforma() {
   let subtotal = 0;
   let totalTax = 0;
 
-  proformaItems.forEach(item => {
+proformaItems.forEach((item, idx) => {
     const qty = parseFloat(item.quantity) || 0;
     const price = parseFloat(item.price) || 0;
     const discount = parseFloat(item.discount) || 0;
@@ -5822,7 +5841,17 @@ function recalculateCreateProforma() {
     item.calculatedTaxable = Math.round(taxable * 100) / 100;
     item.calculatedTax = Math.round(tax * 100) / 100;
     item.calculatedTotal = Math.round((item.calculatedTaxable + item.calculatedTax) * 100) / 100;
+const row = document.getElementById(
+    'create-proforma-items-body'
+)?.rows[idx];
 
+if (row && row.cells.length >= 10) {
+    row.cells[7].textContent =
+        formatINR(item.calculatedTaxable, false);
+
+    row.cells[9].textContent =
+        formatINR(item.calculatedTotal, false);
+}
     subtotal += item.calculatedTaxable;
     totalTax += item.calculatedTax;
   });
@@ -6007,9 +6036,8 @@ function submitCreateProforma() {
     const qty = it.quantity || 1;
     const rate = it.price || 0;
     const gstRate = it.gstRate || 18;
-    const taxable = it.calculatedTaxable || (qty * rate);
-    const tax = it.calculatedTax || (taxable * (gstRate / 100));
-
+ const taxable = it.calculatedTaxable ?? (qty * rate);
+const tax = it.calculatedTax ?? (taxable * (gstRate / 100));
     taxableSubtotal += taxable;
     if (isIntraState) {
       cgstTotal += tax / 2;
@@ -6764,7 +6792,14 @@ function recalculateCreateChallan() {
     item.taxableValue = Math.round(taxable * 100) / 100;
     item.gstAmount = Math.round(gst * 100) / 100;
     item.totalAmt = Math.round(total * 100) / 100;
+const row = document.getElementById(
+    'create-challan-items-body'
+)?.rows[idx];
 
+if (row && row.cells.length >= 10) {
+    row.cells[7].textContent = formatINR(item.taxableValue);
+    row.cells[9].textContent = formatINR(item.totalAmt);
+}
     subtotalTaxable += item.taxableValue;
     totalGst += item.gstAmount;
   });
