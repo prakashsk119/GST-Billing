@@ -84,6 +84,7 @@ function navigateTo(view, param = null) {
     else if (view === 'ewaybills') headerTitle.textContent = 'e-Waybills';
     else if (view === 'ledgers') headerTitle.textContent = 'Customer Ledgers & Balances';
     else if (view === 'banking') headerTitle.textContent = 'Banking';
+    else if (view === 'settings') headerTitle.textContent = 'Settings';
     else if (view === 'reports') headerTitle.textContent = 'GST Compliance & Reports';
     else if (view === 'login') headerTitle.textContent = 'Sign In / Authentication';
     else headerTitle.textContent = 'GST Billing';
@@ -146,11 +147,117 @@ function navigateTo(view, param = null) {
     renderLedgersView();
     document.getElementById('view-ledgers').classList.remove('hidden');
   } else if (view === 'banking') {
-    renderBankingView();
-    document.getElementById('view-banking').classList.remove('hidden');
+
+    const bankingView = document.getElementById(
+        'view-banking'
+    );
+
+    const workspace = document.querySelector(
+        '#main-workspace main'
+    );
+
+    if (bankingView && workspace) {
+
+        if (bankingView.parentElement !== workspace) {
+            workspace.appendChild(bankingView);
+        }
+
+        bankingView.classList.remove('hidden');
+
+        renderBankingView();
+
+    } else {
+        console.error('Banking workspace not found');
+    }
+} else if (view === 'settings') {
+
+    document.getElementById('view-settings')
+        .classList.remove('hidden');
+
+    initGSTSettings();
+function initGSTSettings() {
+
+    const section = document.getElementById(
+        'view-settings'
+    );
+
+    const workspace = document.querySelector(
+        '#main-workspace main'
+    );
+
+    if (!section || !workspace) {
+        console.error('Settings section or workspace missing');
+        return;
+    }
+
+    // Ensure Settings is inside the main workspace
+    if (section.parentElement !== workspace) {
+
+        const placeholder = document.getElementById(
+            'view-placeholder'
+        );
+
+        if (placeholder && placeholder.parentElement === workspace) {
+
+            workspace.insertBefore(section, placeholder);
+
+        } else {
+
+            workspace.appendChild(section);
+
+        }
+    }
+
+    const grid = document.getElementById('settings-grid');
+
+    if (!grid) return;
+
+    grid.innerHTML = GST_SETTINGS_MENU.map(item => `
+
+        <button type="button"
+                class="settings-card"
+                onclick="openGSTSetting('${item.id}')">
+
+            <div class="settings-card-top">
+
+                <div class="settings-card-icon">
+
+                    <span class="material-symbols-outlined">
+                        ${item.icon}
+                    </span>
+
+                </div>
+
+                <span class="material-symbols-outlined
+                             settings-card-arrow">
+                    chevron_right
+                </span>
+
+            </div>
+
+            <h3>${item.title}</h3>
+
+            <p>${item.description}</p>
+
+        </button>
+
+    `).join('');
+
+    closeSettingsPanel();
+
+    window.scrollTo({
+        top: 0,
+        left: 0,
+        behavior: 'instant'
+    });
+}
   } else {
     renderPlaceholderView(view);
     document.getElementById('view-placeholder').classList.remove('hidden');
+  }
+
+  if (view !== 'login') {
+    renderCompanySupplierDetails();
   }
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -738,32 +845,33 @@ function closeShippingAddressModal() {
 }
 
 function copyBuyerBillingToShippingModal() {
-  const custSelect = document.getElementById('create-inv-customer');
-  const custId = custSelect ? custSelect.value : null;
-  const cust = (window.gstStore.customers || []).find(c => c.id === custId) || window.gstStore.customers[0];
+    const custSelect = document.getElementById(
+        'create-inv-customer'
+    );
 
-  if (cust) {
-    const nameEl = document.getElementById('modal-shipping-name');
-    const gstinEl = document.getElementById('modal-shipping-gstin');
-    const addrEl = document.getElementById('modal-shipping-address');
-    const cityEl = document.getElementById('modal-shipping-city');
-    const pinEl = document.getElementById('modal-shipping-pincode');
-    const stateEl = document.getElementById('modal-shipping-state');
+    const custId = custSelect ? custSelect.value : null;
 
-    if (nameEl) nameEl.value = cust.name;
-    if (gstinEl) gstinEl.value = cust.gstin || '';
-    if (addrEl) addrEl.value = cust.address || '';
-    if (cityEl) cityEl.value = cust.city || (cust.address ? cust.address.split(',')[1]?.trim() : 'Pune');
-    if (pinEl) pinEl.value = cust.pincode || '411014';
-    if (stateEl && cust.state) {
-      for (let i = 0; i < stateEl.options.length; i++) {
-        if (stateEl.options[i].value.includes(cust.state) || stateEl.options[i].value.startsWith(cust.stateCode)) {
-          stateEl.selectedIndex = i;
-          break;
-        }
-      }
+    const customers = window.gstStore.customers || [];
+
+    const cust = customers.find(
+        c => c.id === custId
+    ) || customers[0];
+
+    if (cust) {
+        const nameEl = document.getElementById('modal-shipping-name');
+        const gstinEl = document.getElementById('modal-shipping-gstin');
+        const addrEl = document.getElementById('modal-shipping-address');
+        const cityEl = document.getElementById('modal-shipping-city');
+        const pinEl = document.getElementById('modal-shipping-pincode');
+        const stateEl = document.getElementById('modal-shipping-state');
+
+        if (nameEl) nameEl.value = cust.name || '';
+        if (gstinEl) gstinEl.value = cust.gstin || '';
+        if (addrEl) addrEl.value = cust.address || '';
+        if (cityEl) cityEl.value = cust.city || '';
+        if (pinEl) pinEl.value = cust.pincode || '';
+        if (stateEl) stateEl.value = cust.state || '';
     }
-  }
 }
 
 function saveShippingAddressFromModal() {
@@ -816,7 +924,9 @@ function initCreateInvoiceForm() {
   const dateInput = document.getElementById('create-inv-date');
   if (dateInput) dateInput.value = today;
 
-  setPaymentTermsDays(15);
+  const preferences = getGSTPreferences();
+
+setPaymentTermsDays(preferences.dueDays ?? 15);
   populateCustomerDropdown();
   populateCatalogPicker();
 
@@ -824,7 +934,17 @@ function initCreateInvoiceForm() {
     loadBillTemplate('it-services');
   } else {
     renderCreateInvoiceItems();
-  }
+  }const termsInput = document.getElementById(
+    'create-inv-terms'
+);
+
+if (termsInput) {
+
+    termsInput.value =
+        preferences.invoiceTerms ??
+        'Payment due within 15 days of invoice date.';
+
+}
 }
 
 // 1-Click Bill Structure Templates
@@ -8041,6 +8161,36 @@ function renderBankingView() {
                 ${a.isDefault ? '<span class="px-1.5 py-0.2 rounded text-[10px] font-bold bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">Default</span>' : ''}
               </div>
               <div class="text-[11px] text-outline font-sans truncate">${escapeHtml(a.subtitle || (isCash ? 'Cash account' : 'Bank account'))}</div>
+              ${!isCash ? `
+
+    <div class="bank-detail-info">
+
+        <div>
+            <strong>Holder:</strong>
+            ${escapeHtml(a.accountHolder || '')}
+        </div>
+
+        <div>
+            <strong>Account No:</strong>
+            ${a.accountNumber
+                ? 'XXXX XXXX ' +
+                  escapeHtml(String(a.accountNumber).slice(-4))
+                : 'Not added'}
+        </div>
+
+        <div>
+            <strong>IFSC:</strong>
+            ${escapeHtml(a.ifsc || 'Not added')}
+        </div>
+
+        <div>
+            <strong>Branch:</strong>
+            ${escapeHtml(a.branchName || 'Not added')}
+        </div>
+
+    </div>
+
+` : ''}
             </div>
           </div>
         </td>
@@ -8293,3 +8443,217 @@ window.handleContactInputChange = handleContactInputChange;
 
 
 
+// ==========================================
+// COMPANY SETTINGS & SUPPLIER PROFILE
+// ==========================================
+
+function setCompanyText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value || '';
+}
+
+function renderCompanySettings() {
+    const seller = window.gstStore.seller;
+
+    setCompanyText('settings-company-name',
+        seller.companyName);
+
+    setCompanyText('settings-company-address',
+        seller.address);
+
+    setCompanyText('settings-company-gstin',
+        `GSTIN: ${seller.gstin || 'Not registered'}`);
+
+    setCompanyText('settings-company-phone',
+        `Mobile: ${seller.phone || 'Not added'}`);
+
+    setCompanyText('settings-company-email',
+        `Email: ${seller.email || 'Not added'}`);
+}
+
+function openCompanyEditor() {
+    const seller = window.gstStore.seller;
+
+    const fields = {
+        name: seller.companyName,
+        gstin: seller.gstin,
+        state: seller.state,
+        statecode: seller.stateCode,
+        phone: seller.phone,
+        email: seller.email,
+        city: seller.city,
+        pin: seller.pincode,
+        address: seller.address
+    };
+
+    Object.entries(fields).forEach(([key, value]) => {
+        document.getElementById(
+            `company-edit-${key}`
+        ).value = value || '';
+    });
+
+    document.getElementById('company-editor').showModal();
+}
+
+function saveCompanyDetails(event) {
+    event.preventDefault();
+
+    const getValue = key => document.getElementById(
+        `company-edit-${key}`
+    ).value.trim();
+
+    const name = getValue('name');
+    const gstin = getValue('gstin').toUpperCase();
+    const stateCode = getValue('statecode');
+
+    if (gstin && !/^[0-9A-Z]{15}$/.test(gstin)) {
+        triggerToast('Enter a valid 15-character GSTIN');
+        return;
+    }
+
+    if (gstin && gstin.substring(0, 2) !== stateCode) {
+        triggerToast('GSTIN and state code do not match');
+        return;
+    }
+
+    window.gstStore.seller = {
+        ...window.gstStore.seller,
+
+        companyName: name,
+        tradeName: name,
+        gstin: gstin,
+        state: getValue('state'),
+        stateCode: stateCode,
+        phone: getValue('phone'),
+        email: getValue('email'),
+        city: getValue('city'),
+        pincode: getValue('pin'),
+        address: getValue('address')
+    };
+
+    // Save using existing storage and sync logic
+    window.gstStore.saveToStorage();
+
+    renderCompanySettings();
+    renderCompanySupplierDetails();
+
+    if (currentView === 'create') {
+    const customerId = document.getElementById(
+        'create-inv-customer'
+    )?.value;
+
+    const customer = window.gstStore.customers.find(
+        c => c.id === customerId
+    );
+
+    if (customer) {
+        updateSelectedCustomerDisplay(customer);
+    }
+
+    recalculateCreateInvoice();
+}
+    if (currentView === 'create-quotation') {
+        recalculateCreateQuotation();
+    }
+
+    document.getElementById('company-editor').close();
+
+    triggerToast('Company details updated');
+}
+
+function renderCompanySupplierDetails() {
+    const seller = window.gstStore.seller;
+
+    const gstDetails =
+        `GSTIN: ${seller.gstin || 'Unregistered'} | ` +
+        `State: ${seller.state} (${seller.stateCode})`;
+
+    // Invoice
+    setCompanyText(
+        'create-supplier-name',
+        seller.companyName
+    );
+
+    setCompanyText(
+        'create-supplier-address',
+        seller.address
+    );
+
+    setCompanyText(
+        'create-supplier-gstin',
+        gstDetails
+    );
+
+    // Quotation
+    setCompanyText(
+        'create-quote-supplier-name',
+        seller.companyName
+    );
+
+    setCompanyText(
+        'create-quote-supplier-address',
+        seller.address
+    );
+
+    setCompanyText(
+        'create-quote-supplier-gstin',
+        gstDetails
+    );
+
+    // Top header
+    setCompanyText(
+        'active-company-name',
+        seller.tradeName || seller.companyName
+    );
+
+    setCompanyText(
+        'active-company-gstin',
+        seller.gstin
+    );
+    if (typeof renderCompanyLogo === 'function') {
+    renderCompanyLogo();
+}
+}
+function openSellerBankAccount() {
+
+    const seller = window.gstStore.seller;
+
+    const accounts = window.gstStore.bankAccounts || [];
+
+    // Prevent duplicate bank accounts
+    const existing = accounts.find(account =>
+        account.type === 'BANK' &&
+        seller.accountNumber &&
+        String(account.accountNumber) ===
+        String(seller.accountNumber)
+    );
+
+    if (existing) {
+
+        openAccountModal(existing.id);
+        return;
+
+    }
+
+    openAccountModal();
+
+    document.getElementById('acc-modal-type').value =
+        'BANK';
+
+    document.getElementById('acc-modal-holder').value =
+        seller.companyName || seller.tradeName || '';
+
+    document.getElementById('acc-modal-name').value =
+        seller.bankName || '';
+
+    document.getElementById('acc-modal-number').value =
+        seller.accountNumber || '';
+
+    document.getElementById('acc-modal-ifsc').value =
+        seller.ifsc || '';
+
+    document.getElementById('acc-modal-branch').value =
+        seller.branch || '';
+
+    handleAccountTypeChange('BANK');
+}

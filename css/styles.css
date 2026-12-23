@@ -795,3 +795,656 @@ html[data-theme="obsidian"] .font-tabular {
         transition: none !important;
     }
 }
+/* ==========================================
+   GST SETTINGS - OBSIDIAN GOLD
+========================================== */
+
+.gst-settings-page {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 0 0 24px;
+}
+
+.settings-heading {
+    margin-top: 0;
+    margin-bottom: 24px;
+}
+
+#view-settings {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    min-height: 0;
+}
+
+.gst-settings-page .hidden {
+    display: none !important;
+}
+
+
+.settings-heading h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #191919;
+    margin: 0 0 6px;
+}
+
+.settings-heading p {
+    color: #77736a;
+    font-size: 14px;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.settings-card {
+    width: 100%;
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #e5e1d7;
+    border-radius: 16px;
+    padding: 22px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.025);
+}
+
+.settings-card:hover {
+    border-color: #c6a45e;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(151, 119, 55, 0.12);
+}
+
+.settings-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.settings-card-icon {
+    width: 46px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: #f2e9d6;
+    color: #977436;
+}
+
+.settings-card-arrow {
+    color: #a59b88;
+}
+
+.settings-card h3 {
+    color: #191919;
+    font-size: 16px;
+    font-weight: 650;
+    margin-bottom: 7px;
+}
+
+.settings-card p {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #77736a;
+}
+
+.settings-content {
+    margin-top: 20px;
+    background: #ffffff;
+    border: 1px solid #e5e1d7;
+    border-radius: 16px;
+    overflow: hidden;
+}
+
+.settings-panel-header {
+    padding: 24px;
+    border-bottom: 1px solid #ede9e0;
+}
+
+.settings-panel-header h2 {
+    font-size: 22px;
+    font-weight: 700;
+    color: #191919;
+    margin-top: 12px;
+}
+
+.settings-back {
+    color: #977436;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.settings-panel-body {
+    padding: 26px;
+}
+
+.settings-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+}
+
+.settings-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.settings-field label {
+    color: #77736a;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.settings-field p {
+    color: #191919;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.settings-field input,
+.settings-field select,
+.settings-field textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ded9cd;
+    background: #faf9f6;
+    color: #191919;
+    border-radius: 9px;
+    outline: none;
+    font-size: 14px;
+}
+
+.settings-field input:focus,
+.settings-field select:focus,
+.settings-field textarea:focus {
+    border-color: #c6a45e;
+    box-shadow: 0 0 0 3px rgba(198, 164, 94, 0.15);
+}
+
+.settings-full-width {
+    grid-column: 1 / -1;
+}
+
+.settings-primary-btn {
+    background: #c6a45e;
+    color: #191919;
+    font-weight: 650;
+    padding: 12px 20px;
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+.settings-primary-btn:hover {
+    background: #b7944c;
+}
+
+.settings-secondary-btn {
+    background: #f2eee5;
+    color: #191919;
+    padding: 12px 20px;
+    border-radius: 9px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.settings-notice {
+    background: #f8f5ed;
+    border: 1px solid #e9dfc9;
+    color: #6f5b37;
+    border-radius: 10px;
+    padding: 16px;
+    font-size: 14px;
+    line-height: 1.7;
+}
+
+@media (max-width: 1100px) {
+    .settings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .settings-grid,
+    .settings-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .settings-heading h1 {
+        font-size: 24px;
+    }
+
+    .settings-card,
+    .settings-panel-body,
+    .settings-panel-header {
+        padding: 18px;
+    }
+
+    .settings-actions button {
+        width: 100%;
+    }
+}
+/* ==========================================
+   SETTINGS ALIGNMENT FIX
+========================================== */
+
+#view-settings {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.gst-settings-page {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 24px;
+}
+
+.settings-heading {
+    margin: 0 0 24px;
+    padding: 0;
+}
+
+.settings-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    width: 100%;
+    margin: 0;
+}
+
+.settings-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.settings-back .material-symbols-outlined {
+    font-size: 18px;
+}
+
+@media (max-width: 1100px) {
+    .settings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .settings-grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}
+.settings-panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 20px 24px;
+    border-bottom: 1px solid #e5e1d7;
+}
+
+.settings-panel-header h2 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+}
+
+.settings-back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: #f2e9d6;
+    color: #806127;
+    border: 1px solid #d4b778;
+    border-radius: 9px;
+    padding: 10px 18px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.settings-back-btn:hover {
+    background: #c6a45e;
+    color: #191919;
+}
+
+.settings-back-btn .material-symbols-outlined {
+    font-size: 20px;
+}
+
+@media (max-width: 640px) {
+    .settings-panel-header {
+        padding: 16px;
+    }
+
+    .settings-panel-header h2 {
+        font-size: 18px;
+    }
+
+    .settings-back-btn {
+        font-size: 12px;
+        padding: 9px 12px;
+    }
+}
+#view-settings .settings-back-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 8px;
+
+    background: linear-gradient(
+        135deg,
+        #DFC58B,
+        #C6A45E
+    ) !important;
+
+    color: #191919 !important;
+    border: 1px solid #B99750 !important;
+    border-radius: 10px !important;
+
+    padding: 10px 18px !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    cursor: pointer;
+
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+    transition: all 0.2s ease;
+}
+
+#view-settings .settings-back-btn:hover {
+    background: #191919 !important;
+    color: #DFC58B !important;
+}
+
+#view-settings .settings-back-btn
+.material-symbols-outlined {
+    font-size: 18px;
+}
+/* ==========================================
+   BANKING - OBSIDIAN GOLD THEME
+========================================== */
+
+#view-banking {
+    position: relative;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0 0 32px;
+    gap: 24px;
+    box-sizing: border-box;
+}
+
+#view-banking:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+}
+
+#view-banking > div {
+    width: 100%;
+    min-width: 0;
+}
+
+#view-banking h1 {
+    font-size: 26px;
+    font-weight: 700;
+    color: #191919;
+}
+
+#view-banking h2 {
+    font-size: 18px;
+    font-weight: 650;
+}
+
+#view-banking #btn-add-account,
+#account-modal #acc-modal-save-btn {
+    background: linear-gradient(
+        135deg,
+        #DFC58B,
+        #C6A45E
+    ) !important;
+
+    color: #191919 !important;
+    border: 1px solid #B99750;
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-weight: 650;
+}
+
+#view-banking #btn-add-account:hover,
+#account-modal #acc-modal-save-btn:hover {
+    background: #191919 !important;
+    color: #DFC58B !important;
+}
+
+#banking-chart-container {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+}
+
+#banking-trend-svg [stroke="#4f46e5"],
+#banking-trend-svg [stroke="#6366f1"] {
+    stroke: #B99750;
+}
+
+#banking-trend-svg [fill="#4f46e5"] {
+    fill: #C6A45E;
+}
+
+#banking-trend-svg stop[stop-color="#4f46e5"] {
+    stop-color: #C6A45E;
+}
+
+#view-banking .bg-indigo-50 {
+    background: #F2E9D6 !important;
+}
+
+#view-banking .text-indigo-600 {
+    color: #977436 !important;
+}
+
+#view-banking .bg-indigo-600 {
+    background: #B99750 !important;
+}
+
+#view-banking table {
+    border-collapse: collapse;
+}
+
+#view-banking thead {
+    background: #F2EEE5;
+}
+
+#view-banking tbody tr:hover {
+    background: #FAF7EF;
+}
+
+#bank-search-input {
+    border-radius: 10px;
+    background: #FAF8F3;
+    border-color: #DDD5C5;
+}
+
+.bank-detail-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #77736A;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    #view-banking {
+        gap: 16px;
+        padding-bottom: 20px;
+    }
+
+    #view-banking #btn-add-account {
+        width: 100%;
+        justify-content: center;
+    }
+
+    #view-banking h1 {
+        font-size: 22px;
+    }
+
+    #view-banking .overflow-x-auto {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+}
+/* ==========================================
+   COMPANY LOGO SETTINGS
+========================================== */
+
+.company-logo-section {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 24px;
+    margin-bottom: 28px;
+
+    background: #F8F6F0;
+    border: 1px solid #E5DFD1;
+    border-radius: 14px;
+}
+
+.company-logo-preview {
+    width: 120px;
+    height: 120px;
+    flex-shrink: 0;
+    background: #FFFFFF;
+    border: 2px dashed #C6A45E;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 10px;
+}
+
+.company-logo-preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.company-logo-placeholder {
+    color: #C6A45E;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.company-logo-placeholder .material-symbols-outlined {
+    font-size: 48px;
+}
+
+.company-logo-details {
+    flex: 1;
+    min-width: 200px;
+}
+
+.company-logo-details h3 {
+    font-size: 18px;
+    font-weight: 700;
+    color: #191919;
+    margin-bottom: 6px;
+}
+
+.company-logo-details p {
+    font-size: 13px;
+    color: #77736A;
+}
+
+.company-logo-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.company-logo-actions button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+}
+
+.company-logo-actions button .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.company-logo-remove {
+    background: #FFFFFF;
+    color: #B91C1C;
+    border: 1px solid #E7C4C4;
+    border-radius: 9px;
+    padding: 11px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.company-logo-remove:hover {
+    background: #FEE2E2;
+}
+
+.company-logo-section .hidden,
+[data-company-logo].hidden,
+[data-company-logo-placeholder].hidden {
+    display: none !important;
+}
+
+@media (max-width: 640px) {
+
+    .company-logo-section {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        padding: 20px;
+    }
+
+    .company-logo-details {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .company-logo-actions {
+        justify-content: center;
+    }
+}
