@@ -365,8 +365,8 @@
               </button>
               <button type="button" onclick="setAppTheme('obsidian')" class="w-full flex items-center justify-between p-2 rounded-xl hover:bg-surface-container-low transition-colors text-left text-xs font-bold">
                 <div class="flex items-center gap-2">
-                  <span class="w-4 h-4 rounded-full bg-[#27272a]"></span>
-                  <span>Obsidian Slate</span>
+                 <span class="w-4 h-4 rounded-full bg-[#C9A45C]"></span>
+              <span>Obsidian & Champagne Gold</span>
                 </div>
                 <span class="text-[10px] text-zinc-600 font-semibold">Minimalist</span>
               </button>
@@ -458,6 +458,13 @@
               <div onclick="toggleUserDropdown(); handleSignOut()" class="px-4 py-2 hover:bg-error-container/20 text-error flex items-center gap-2 cursor-pointer font-bold">
                 <span class="material-symbols-outlined text-[16px]">logout</span>
                 <span>Lock / Sign Out</span>
+                <button
+  type="button"
+  onclick="linkMobileNumber()"
+  class="w-full px-4 py-3 text-sm font-semibold
+         bg-amber-400 hover:bg-amber-500 rounded-xl">
+  Link Mobile Number
+</button>
               </div>
             </div>
           </div>
@@ -4769,7 +4776,7 @@
               <h2 class="text-center font-bold text-[24px] text-slate-900 mb-1 tracking-tight">Login with OTP</h2>
               <p class="text-center text-slate-500 text-[12px] mb-4">Enter your 10-digit mobile number or email address</p>
 
-              <form onsubmit="event.preventDefault(); handleOTPLogin();" class="space-y-3.5">
+              <form onsubmit="event.preventDefault();" class="space-y-3.5">
                 <!-- Mobile Number or Email Input -->
                 <div>
                   <div class="flex items-center justify-between mb-1">
@@ -4781,8 +4788,18 @@
                   </div>
                   <div class="flex rounded-xl border border-slate-300 bg-white overflow-hidden focus-within:border-amber-500 focus-within:ring-2 focus-within:ring-amber-200 transition-all">
                     <span id="otp-input-prefix" class="bg-slate-100 px-3 py-2.5 border-r border-slate-300 font-bold text-[13px] text-slate-700 flex items-center select-none">+91</span>
-                    <input id="otp-mobile" type="text" value="6383572077" placeholder="e.g. 6383572077 or name@gmail.com" class="w-full py-2.5 px-3 bg-transparent text-slate-900 outline-none text-[14px] font-semibold font-mono" oninput="handleContactInputChange(this.value);" />
-                    <button id="otp-send-btn" type="button" onclick="sendLiveOTP()" class="px-4 py-2 bg-amber-400 hover:bg-amber-500 active:scale-95 text-slate-950 font-bold text-[13px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 border-l border-slate-200">
+<input
+  id="otp-mobile"
+  type="text"
+  autocomplete="username"
+  placeholder="Mobile number or email"
+  class="flex-1 min-w-0 w-full py-2.5 px-3 bg-transparent text-slate-900 outline-none text-[14px]"
+  oninput="handleContactInputChange(this.value)"
+  onkeydown="if(event.key === 'Enter') {
+    event.preventDefault();
+    sendLiveOTP();
+  }"
+/>                    <button id="otp-send-btn" type="button" onclick="sendLiveOTP()" class="px-4 py-2 bg-amber-400 hover:bg-amber-500 active:scale-95 text-slate-950 font-bold text-[13px] transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 border-l border-slate-200">
                       <span class="material-symbols-outlined text-[16px]">send</span>
                       <span id="otp-send-btn-label">Send OTP</span>
                     </button>
@@ -4810,14 +4827,14 @@
                     <div class="flex items-center justify-between">
                       <span class="font-bold flex items-center gap-1 text-[11px]">
                         <span class="material-symbols-outlined text-[15px] text-amber-600">settings_remote</span>
-                        <span>SMS Gateway Disconnected</span>
+                        <span id="otp-test-mode-title">SMS Gateway Disconnected</span>
                       </span>
                       <button type="button" onclick="openSmsGatewayModal()" class="text-amber-800 underline font-bold text-[11px] cursor-pointer flex items-center gap-0.5">
                         <span class="material-symbols-outlined text-[12px]">tune</span>
                         <span>Connect Firebase / Fast2SMS</span>
                       </button>
                     </div>
-                    <p class="text-[11px] text-amber-800/90 leading-snug">
+                    <p id="otp-test-mode-desc" class="text-[11px] text-amber-800/90 leading-snug">
                       Cellular carriers require an SMS Gateway (Google Firebase 10,000 free SMS/mo or Fast2SMS) to send SIM SMS to <strong id="otp-phone-strong">+91 6383572077</strong>.
                     </p>
                     <div class="flex items-center justify-between bg-white p-2 rounded-lg border border-amber-200/80">
@@ -4877,7 +4894,7 @@
                 <div id="recaptcha-container" class="flex justify-center my-1"></div>
 
                 <!-- Verify Button -->
-                <button id="btn-verify-otp" type="submit" class="w-full py-3.5 px-4 rounded-xl bg-[#fdd428] hover:bg-[#fac710] text-slate-950 font-bold text-[16px] shadow-sm transition-transform active:scale-[0.98] cursor-pointer mt-2 flex items-center justify-center gap-2">
+                <button id="btn-verify-otp" type="button" onclick="handleOTPLogin()" class="w-full py-3.5 px-4 rounded-xl bg-[#fdd428] hover:bg-[#fac710] text-slate-950 font-bold text-[16px] shadow-sm transition-transform active:scale-[0.98] cursor-pointer mt-2 flex items-center justify-center gap-2">
                   <span class="material-symbols-outlined text-[20px]">verified_user</span>
                   <span>Verify & Sign In</span>
                 </button>
@@ -6245,16 +6262,15 @@
   <!-- Scripts -->
   <!-- Client-side PDF Engine for Invoice Attachments -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-  <!-- Supabase Cloud SDK & Backend Connector -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- Firebase App & Authentication SDKs for Real-Time SMS -->
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
-  <script src="js/backend.js?v=2.6"></script>
-  <script src="js/store.js?v=2.6"></script>
-  <script src="js/export.js?v=2.6"></script>
-  <script src="js/ai-assistant.js?v=2.6"></script>
-  <script src="js/app.js?v=2.6"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="js/auth.js?v=3.1"></script>
+<script src="js/backend.js?v=2.6"></script>
+<script src="js/store.js?v=2.6"></script>
+<script src="js/export.js?v=2.6"></script>
+<script src="js/ai-assistant.js?v=2.6"></script>
+<script src="js/app.js?v=3.1"></script> 
   <!-- ==================================================== -->
   <!-- MODAL: ADD / EDIT BANK & CASH ACCOUNT (#account-modal) -->
   <!-- ==================================================== -->

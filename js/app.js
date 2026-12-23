@@ -24,6 +24,7 @@ window.toggleSalesDropdown = toggleSalesDropdown;
 
 // Navigation & Router
 function navigateTo(view, param = null) {
+  if (view !== 'login' && !gstAuthSession) { view = 'login'; param = 'LOGIN_OTP'; }
   const salesViews = ['invoices', 'quotations', 'payment-receipts', 'refund-vouchers', 'tds-vouchers', 'proforma', 'delivery-challans', 'ewaybills', 'ledgers', 'create', 'create-quotation', 'create-proforma', 'create-delivery-challan'];
   if (salesViews.includes(view)) {
     toggleSalesDropdown(true);
@@ -4095,30 +4096,51 @@ function renderLoginView(mode = 'LOGIN_PASSWORD') {
 
 function switchLoginMode(mode) {
   currentLoginMode = mode;
-  const flows = ['set_password', 'login_password', 'login_otp', 'signup'];
-  flows.forEach(f => {
-    const el = document.getElementById(`login-flow-${f}`);
-    if (el) el.classList.add('hidden');
-  });
 
-  const activeFlow = document.getElementById(`login-flow-${mode.toLowerCase()}`);
-  if (activeFlow) activeFlow.classList.remove('hidden');
+  const flows = [
+    "set_password",
+    "login_password",
+    "login_otp",
+    "signup"
+  ];
 
-  // Update tabs
-  document.querySelectorAll('.login-tab-pill').forEach(pill => {
-    const pMode = pill.getAttribute('data-mode');
-    if (pMode === mode) {
-      pill.className = 'login-tab-pill px-3.5 py-1.5 rounded-lg transition-all bg-primary-container text-white font-bold shadow-xs';
-    } else {
-      pill.className = 'login-tab-pill px-3.5 py-1.5 rounded-lg transition-all text-on-surface-variant hover:text-on-surface font-medium';
+  flows.forEach(flow => {
+    const element = document.getElementById(
+      `login-flow-${flow}`
+    );
+
+    if (element) {
+      element.classList.add("hidden");
     }
   });
 
-  if (mode === 'SET_PASSWORD') {
-    const pwdInput = document.getElementById('set-pwd-new');
-    if (pwdInput) checkPasswordStrength(pwdInput.value);
-  } else if (mode === 'LOGIN_OTP') {
-    if (typeof initLiveOTPEngine === 'function') initLiveOTPEngine();
+  const activeFlow = document.getElementById(
+    `login-flow-${mode.toLowerCase()}`
+  );
+
+  if (activeFlow) {
+    activeFlow.classList.remove("hidden");
+  }
+
+  document.querySelectorAll(".login-tab-pill")
+    .forEach(pill => {
+      const active = pill.dataset.mode === mode;
+
+      pill.className = active
+        ? "login-tab-pill px-3.5 py-1.5 rounded-lg transition-all bg-primary-container text-white font-bold shadow-xs"
+        : "login-tab-pill px-3.5 py-1.5 rounded-lg transition-all text-on-surface-variant font-medium";
+    });
+
+  if (mode === "SET_PASSWORD") {
+    const pwdInput = document.getElementById("set-pwd-new");
+
+    if (pwdInput) {
+      checkPasswordStrength(pwdInput.value);
+    }
+  }
+
+  if (mode === "LOGIN_OTP") {
+    initLiveOTPEngine();
   }
 }
 
@@ -4170,66 +4192,105 @@ function togglePasswordVisibility(inputId, iconId) {
   }
 }
 
-function handleSaveNewPassword() {
-  const newPwd = document.getElementById('set-pwd-new').value;
-  const confirmPwd = document.getElementById('set-pwd-confirm').value;
+async function handleSaveNewPassword() {
+  const password = document.getElementById("set-pwd-new").value;
+  const confirm = document.getElementById("set-pwd-confirm").value;
 
-  if (newPwd.length < 8) {
-    triggerToast('Password must be at least 8 characters long');
-    return;
-  }
-  if (newPwd !== confirmPwd) {
-    triggerToast('Passwords do not match! Please check again.');
+  if (!gstAuthSession) {
+    triggerToast("Verify your identity using OTP first.");
+    switchLoginMode("LOGIN_OTP");
     return;
   }
 
-  triggerToast('Password updated successfully for GST Billing Account!');
-  setTimeout(() => {
-    const challanSearch = document.getElementById('challan-search-input');
-  if (challanSearch) {
-    challanSearch.addEventListener('input', (e) => {
-      handleDeliveryChallanSearch(e.target.value);
+  if (password.length < 8) {
+    triggerToast("Password must contain at least 8 characters.");
+    return;
+  }
+
+  if (password !== confirm) {
+    triggerToast("Passwords do not match.");
+    return;
+  }
+
+  try {
+    const client = requireOTPClient();
+
+    const { error } = await client.auth.updateUser({
+      password: password
     });
-  }
 
-  const challanBuyerSelect = document.getElementById('create-challan-buyer-select');
-  if (challanBuyerSelect) {
-    challanBuyerSelect.addEventListener('change', handleDeliveryChallanBuyerChange);
-  }
+    if (error) throw error;
 
-  const challanDirectionOut = document.getElementById('challan-direction-outward');
-  const challanDirectionIn = document.getElementById('challan-direction-inward');
-  if (challanDirectionOut) {
-    challanDirectionOut.addEventListener('change', () => { currentChallanDirection = 'Delivery Challan'; });
-  }
-  if (challanDirectionIn) {
-    challanDirectionIn.addEventListener('change', () => { currentChallanDirection = 'Inward Delivery Challan'; });
-  }
+    document.getElementById("set-pwd-new").value = "";
+    document.getElementById("set-pwd-confirm").value = "";
 
-  const challanTypeSelect = document.getElementById('create-challan-type');
-  if (challanTypeSelect) {
-    challanTypeSelect.addEventListener('change', (e) => {
-      currentChallanSupplyType = e.target.value;
-    });
-  }
+    triggerToast("Password updated successfully!");
 
-  initAppTheme();
-  initAppFont();
-  applyAuthUserProfile();
-  if (typeof initSupabaseBackend === 'function') {
-    initSupabaseBackend();
+    await handleSignOut();
+
+    switchLoginMode("LOGIN_PASSWORD");
+
+  } catch (error) {
+    triggerToast(error.message);
   }
-  navigateTo('dashboard');
-  }, 400);
+}  
+async function linkMobileNumber() {
+  try {
+    const { data, error: userError } =
+      await authClient.auth.getUser();
+
+    if (userError || !data.user) {
+      throw new Error("Please sign in using email first.");
+    }
+
+    const mobile = prompt("Enter your 10-digit mobile number");
+
+    if (!mobile) return;
+
+    const { target: phone, isEmail } =
+      normalizeOTPContact(mobile);
+
+    if (isEmail) {
+      throw new Error("Please enter a mobile number.");
+    }
+
+    // Request mobile OTP
+    const { error: sendError } =
+      await authClient.auth.updateUser({
+        phone
+      });
+
+    if (sendError) throw sendError;
+
+    // Get received OTP
+    const otp = prompt("Enter the OTP received on your mobile");
+
+    if (!otp) return;
+
+    // Verify mobile number
+    const { error: verifyError } =
+      await authClient.auth.verifyOtp({
+        phone: phone,
+        token: otp.trim(),
+        type: "phone_change"
+      });
+
+    if (verifyError) throw verifyError;
+
+    alert("Mobile number linked successfully!");
+
+  } catch (error) {
+    alert(error.message);
+  }
 }
 
+window.linkMobileNumber = linkMobileNumber; 
 // ==============================================
 // AUTHENTICATION & USER SESSION ENGINE
 // ==============================================
 const DEFAULT_AUTH_USER = {
   name: 'Prakash SK',
   email: 'prakashsk119@gmail.com',
-  password: 'pass1234',
   role: 'GST Admin',
   businessName: 'SASMITH TRADERS',
   gstin: '33BZRPS8264H1ZN'
@@ -4300,51 +4361,57 @@ function applyAuthUserProfile(user = getActiveAuthUser()) {
   }
 }
 
-function handlePasswordLogin() {
-  const emailInput = document.getElementById('login-email');
-  const pwdInput = document.getElementById('login-pwd');
-  const email = (emailInput ? emailInput.value : '').trim();
-  const password = pwdInput ? pwdInput.value : '';
+async function handlePasswordLogin() {
+  const contact = document.getElementById("login-email")
+    .value.trim();
 
-  if (!email) {
-    triggerToast('Please enter your email or mobile number.');
+  const password = document.getElementById("login-pwd")
+    .value;
+
+  if (!contact || !password) {
+    triggerToast("Enter your email or mobile and password.");
     return;
   }
 
-  // Determine user name
-  let name = 'Prakash SK';
-  if (email.toLowerCase() === 'prakashsk119@gmail.com') {
-    name = 'Prakash SK';
-  } else if (email.includes('@')) {
-    const rawUsername = email.split('@')[0];
-    name = rawUsername.replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-  } else {
-    name = `User (${email})`;
-  }
+  try {
+    const client = requireOTPClient();
 
-  const currentUser = {
-    name: name,
-    email: email,
-    password: password,
-    role: 'GST Admin',
-    businessName: window.gstStore?.seller?.tradeName || 'SASMITH TRADERS',
-    gstin: window.gstStore?.seller?.gstin || '33BZRPS8264H1ZN',
-    loggedInAt: new Date().toISOString()
-  };
+    const { target, isEmail } = normalizeOTPContact(contact);
 
-  setActiveAuthUser(currentUser);
-  triggerToast(`Welcome back, ${name}! Signed in to your workspace.`);
+    const { data, error } =
+      await client.auth.signInWithPassword({
+        ...(isEmail
+          ? { email: target }
+          : { phone: target }),
+        password
+      });
 
-  setTimeout(() => {
-    initAppTheme();
-    initAppFont();
-    if (typeof initSupabaseBackend === 'function') {
-      initSupabaseBackend();
+    if (error) throw error;
+
+    if (!data.session || !data.user) {
+      throw new Error("Login failed.");
     }
-    navigateTo('dashboard');
-  }, 350);
-}
 
+    gstAuthSession = data.session;
+
+    const user = data.user;
+
+    setActiveAuthUser({
+      id: user.id,
+      name: user.user_metadata?.name || user.email || user.phone,
+      email: user.email || user.phone,
+      mobile: user.phone || "",
+      role: "User"
+    });
+
+    triggerToast("Login successful!");
+
+    navigateTo("dashboard");
+
+  } catch (error) {
+    triggerToast(error.message);
+  }
+}
 // ====================================================================
 // LIVE OTP & SMS GATEWAY ENGINE
 // ====================================================================
@@ -4354,21 +4421,74 @@ let otpResendInterval = null;
 let otpExpiryInterval = null;
 let isOtpEngineInitialized = false;
 
+function normalizeIndianPhone(raw) {
+  let digits = (raw || '').replace(/[^0-9]/g, '');
+  if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+  else if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  return digits;
+}
+
+
+
+function resetOTPVerifyButton() {
+  const verifyBtn = document.getElementById('btn-verify-otp');
+  if (verifyBtn) {
+    verifyBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">verified_user</span><span>Verify & Sign In</span>';
+    verifyBtn.disabled = false;
+  }
+}
+
+function resetOTPSendButton(label = 'Send OTP') {
+  const sendBtn = document.getElementById('otp-send-btn');
+  const btnLabel = document.getElementById('otp-send-btn-label');
+  if (otpResendInterval) {
+    clearInterval(otpResendInterval);
+    otpResendInterval = null;
+  }
+  if (sendBtn) {
+    sendBtn.disabled = false;
+    sendBtn.classList.remove('opacity-75', 'cursor-not-allowed');
+  }
+  if (btnLabel) btnLabel.textContent = label;
+}
+
+function resetLiveOTPSessionUI() {
+  currentLiveOTP = null;
+  
+  if (otpResendInterval) {
+    clearInterval(otpResendInterval);
+    otpResendInterval = null;
+  }
+  if (otpExpiryInterval) {
+    clearInterval(otpExpiryInterval);
+    otpExpiryInterval = null;
+  }
+  clearOTPBoxes();
+  hideOTPError();
+  resetOTPSendButton('Send OTP');
+  resetOTPVerifyButton();
+  const banner = document.getElementById('otp-live-banner');
+  if (banner) banner.classList.add('hidden');
+  const hintDisplay = document.getElementById('otp-input-hint');
+  if (hintDisplay) hintDisplay.textContent = 'Code sent to mobile / email';
+}
+
+
+
 function initLiveOTPEngine() {
-  const box1 = document.getElementById('otp-box-1');
-  if (!box1) return;
+  const input = document.getElementById("otp-mobile");
+
+  if (!input) return;
+
+  input.disabled = false;
+  input.readOnly = false;
 
   if (!isOtpEngineInitialized) {
     setupOTPInputEvents();
     isOtpEngineInitialized = true;
   }
 
-  // Pre-fill phone if saved (default to user's registered phone 6383572077)
-  const phoneInput = document.getElementById('otp-mobile');
-  if (phoneInput) {
-    const savedPhone = localStorage.getItem('gst_auth_last_phone') || '6383572077';
-    phoneInput.value = savedPhone;
-  }
+  handleContactInputChange(input.value);
 }
 
 function setupOTPInputEvents() {
@@ -4408,6 +4528,9 @@ function setupOTPInputEvents() {
       } else if (e.key === 'ArrowRight' && index < boxes.length - 1) {
         boxes[index + 1].focus();
         e.preventDefault();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        handleOTPLogin();
       }
     });
 
@@ -4460,247 +4583,33 @@ function handleContactInputChange(val) {
 }
 
 async function sendLiveOTP() {
-  const contactInput = document.getElementById('otp-mobile');
-  const target = (contactInput ? contactInput.value : '').trim();
-
-  if (!target) {
-    showOTPError('Please enter your mobile number or email address.');
-    if (contactInput) contactInput.focus();
-    return;
-  }
-
-  const isEmail = target.includes('@');
-  let cleanPhone = '';
-
-  if (isEmail) {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(target)) {
-      showOTPError('Please enter a valid email address (e.g. name@gmail.com).');
-      if (contactInput) contactInput.focus();
-      return;
-    }
-  } else {
-    cleanPhone = target.replace(/[^0-9]/g, '').slice(-10);
-    if (cleanPhone.length !== 10) {
-      showOTPError('Please enter a valid 10-digit mobile number or email address.');
-      if (contactInput) contactInput.focus();
-      return;
-    }
-  }
-
-  // Clear previous timers
-  if (otpResendInterval) clearInterval(otpResendInterval);
-  if (otpExpiryInterval) clearInterval(otpExpiryInterval);
-
-  // Generate real dynamic 6-digit cryptographic-random OTP
-  const randomVal = Math.floor(100000 + Math.random() * 900000);
-  const liveCode = randomVal.toString();
-  const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
-
-  currentLiveOTP = {
-    code: liveCode,
-    target: target,
-    phone: cleanPhone || '6383572077',
-    email: isEmail ? target : 'prakashsk119@gmail.com',
-    isEmail: isEmail,
-    createdAt: Date.now(),
-    expiresAt: expiresAt
-  };
-
-  localStorage.setItem('gst_auth_last_phone', target);
-
-  // Display Delivery Confirmation Banner
-  const banner = document.getElementById('otp-live-banner');
-  const bannerTitle = document.getElementById('otp-banner-title');
-  const phoneDisplay = document.getElementById('otp-sent-phone-display');
-  const hintDisplay = document.getElementById('otp-input-hint');
-  const deliveryNote = document.getElementById('otp-delivery-note');
-  const codeDisplay = document.getElementById('otp-live-code-display');
-
-  if (banner) banner.classList.remove('hidden');
-  if (phoneDisplay) phoneDisplay.textContent = isEmail ? target : `+91 ${cleanPhone}`;
-  if (codeDisplay) codeDisplay.textContent = liveCode;
-
-  const gwConfig = getSmsGatewayConfig();
-  const testModeBox = document.getElementById('otp-test-mode-box');
-
-  const revealCode = document.getElementById('otp-reveal-code');
-  const phoneStrong = document.getElementById('otp-phone-strong');
-  if (revealCode) revealCode.textContent = liveCode;
-  if (phoneStrong) phoneStrong.textContent = isEmail ? target : `+91 ${cleanPhone}`;
-
-  // Start 60-second Resend Cooldown
-  startResendCooldown(60);
-
-  // Start 5-Minute Expiry Countdown
-  startExpiryCountdown(expiresAt);
-
-  // Clear 6 boxes & focus box 1
-  clearOTPBoxes();
-  const box1 = document.getElementById('otp-box-1');
-  if (box1) box1.focus();
-
-  hideOTPError();
-
-  // 1. If Firebase Phone Auth is configured and credentials exist
-  if (!isEmail && gwConfig.provider === 'firebase' && ensureFirebaseInitialized()) {
-    try {
-      const appVerifier = setupFirebaseRecaptcha();
-      if (appVerifier) {
-        triggerToast(`Connecting Google Firebase Phone Auth for +91 ${cleanPhone}...`);
-        const e164Phone = `+91${cleanPhone}`;
-        const confirmationResult = await firebase.auth().signInWithPhoneNumber(e164Phone, appVerifier);
-        window.firebaseConfirmationResult = confirmationResult;
-        
-        if (bannerTitle) bannerTitle.textContent = 'Real SMS Dispatched via Firebase';
-        if (deliveryNote) deliveryNote.textContent = `Real carrier SMS sent to +91 ${cleanPhone}. Please check your phone.`;
-        if (hintDisplay) hintDisplay.textContent = `Code sent to +91 ${cleanPhone} via Firebase`;
-        if (testModeBox) testModeBox.classList.add('hidden');
-        triggerToast(`📲 Real SMS dispatched to +91 ${cleanPhone} via Google Firebase!`);
-        return;
-      }
-    } catch (fbErr) {
-      console.warn('Firebase Phone Auth notice:', fbErr);
-      if (deliveryNote) {
-        deliveryNote.textContent = `Firebase: ${fbErr.message || 'Check credentials'}.`;
-      }
-      triggerToast(`⚠️ Firebase: ${fbErr.message || 'Config needed'}`);
-    }
-  }
-
-  // 2. Fast2SMS dispatch
-  if (!isEmail && gwConfig.provider === 'fast2sms' && gwConfig.apiKey) {
-    triggerToast(`Connecting Fast2SMS Gateway for +91 ${cleanPhone}...`);
-    const dispatchRes = await dispatchUnifiedOTP(target, liveCode, isEmail);
-    if (dispatchRes && dispatchRes.ok) {
-      if (bannerTitle) bannerTitle.textContent = 'Real SMS Dispatched via Fast2SMS';
-      if (deliveryNote) deliveryNote.textContent = `Real carrier SMS sent to +91 ${cleanPhone}. Check your phone.`;
-      if (hintDisplay) hintDisplay.textContent = `Code sent to +91 ${cleanPhone} via Fast2SMS`;
-      if (testModeBox) testModeBox.classList.add('hidden');
-      triggerToast(`📲 Real SMS dispatched to +91 ${cleanPhone} via Fast2SMS!`);
-      return;
-    }
-  }
-
-  // 3. Email dispatch
-  if (isEmail) {
-    await dispatchUnifiedOTP(target, liveCode, isEmail);
-    if (bannerTitle) bannerTitle.textContent = 'Verification Code Generated';
-    if (deliveryNote) deliveryNote.textContent = `Verification code active for ${target}.`;
-    if (hintDisplay) hintDisplay.textContent = `Code generated for ${target}`;
-    if (testModeBox) testModeBox.classList.remove('hidden');
-    triggerToast(`✉️ Verification code generated for ${target}`);
-    return;
-  }
-
-  // 4. Fallback / Test Session Mode when no telecom gateway credentials are entered yet
-  if (bannerTitle) {
-    bannerTitle.textContent = 'Session Code Active (SMS Gateway Disconnected)';
-  }
-  if (deliveryNote) {
-    deliveryNote.textContent = `Telecom carriers require a connected SMS Gateway (Google Firebase or Fast2SMS) to deliver SIM SMS to +91 ${cleanPhone}.`;
-  }
-  if (hintDisplay) {
-    hintDisplay.textContent = `Enter code ${liveCode} or auto-fill below`;
-  }
-  if (testModeBox) {
-    testModeBox.classList.remove('hidden');
-  }
-  triggerToast(`⚡ Session code active! Connect Firebase/Fast2SMS in Gateway Settings for real phone SMS.`);
-}
-
-function autoFillRevealedOTP() {
-  if (!currentLiveOTP || !currentLiveOTP.code) {
-    triggerToast('Please click "Send OTP" first');
-    return;
-  }
-  const digits = currentLiveOTP.code.split('');
-  digits.forEach((d, i) => {
-    const b = document.getElementById(`otp-box-${i + 1}`);
-    if (b) b.value = d;
-  });
-  hideOTPError();
-  const verifyBtn = document.getElementById('btn-verify-otp');
-  if (verifyBtn) verifyBtn.focus();
-  triggerToast('✓ Verification code filled!');
-}
-
-function showDevOTPCode() {
-  if (currentLiveOTP && currentLiveOTP.code) {
-    triggerToast(`🔑 Verification Code: ${currentLiveOTP.code}`);
-  } else {
-    triggerToast('Please click "Send OTP" first.');
-  }
-}
-
-function openWhatsAppOTP() {
-  if (!currentLiveOTP || !currentLiveOTP.code) {
-    sendLiveOTP();
-    return;
-  }
-  const phone = currentLiveOTP.phone || '6383572077';
-  const code = currentLiveOTP.code;
-  const waMsg = encodeURIComponent(`*GST BILLING VERIFICATION*\n\nYour 6-Digit OTP Code is: *${code}*\n\nValid for 5 minutes. Enter this code on your screen to verify.`);
-  const waUrl = `https://api.whatsapp.com/send?phone=91${phone}&text=${waMsg}`;
-  window.open(waUrl, '_blank');
-}
-
-function openSmsOTP() {
-  if (!currentLiveOTP || !currentLiveOTP.code) {
-    sendLiveOTP();
-    return;
-  }
-  const phone = currentLiveOTP.phone || '6383572077';
-  const code = currentLiveOTP.code;
-  const smsBody = encodeURIComponent(`Your GST Billing verification OTP code is: ${code}. Valid for 5 minutes.`);
-  window.location.href = `sms:+91${phone}?body=${smsBody}`;
-}
-
-async function dispatchUnifiedOTP(target, code, isEmail) {
-  const cfg = getSmsGatewayConfig();
-
-  // 1. Call serverless bridge
+  if (otpBusy) return;
+  const input = document.getElementById('otp-mobile');
+  const btn = document.getElementById('otp-send-btn');
+  if (btn.disabled) return;
   try {
-    const res = await fetch('/api/send-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        target,
-        code,
-        isEmail,
-        provider: cfg.provider,
-        apiKey: cfg.apiKey
-      })
-    }).catch(() => null);
-
-    if (res && res.ok) {
-      const data = await res.json().catch(() => null);
-      if (data && data.ok) return data;
-    }
-  } catch (e) {
-    // continue
+    normalizeOTPContact(input.value);
+    otpBusy = true;
+    resetLiveOTPSessionUI();
+    btn.disabled = true;
+    input.disabled = true;
+    document.getElementById('otp-send-btn-label').textContent = 'Sending...';
+    currentLiveOTP = await requestGSTOTP(input.value);
+    document.getElementById('otp-live-banner').classList.remove('hidden');
+    document.getElementById('otp-banner-title').textContent = 'OTP Requested';
+    document.getElementById('otp-sent-phone-display').textContent = currentLiveOTP.target;
+    document.getElementById('otp-delivery-note').textContent = 'Check your inbox, spam folder or SMS for the code.';
+    document.getElementById('otp-input-hint').textContent = 'Enter the received code';
+    startResendCooldown(60);
+    document.getElementById('otp-box-1')?.focus();
+    triggerToast('OTP requested successfully.');
+  } catch (error) {
+    resetOTPSendButton('Retry OTP');
+    showOTPError(error.message);
+  } finally {
+    otpBusy = false;
+    input.disabled = false;
   }
-
-  // 2. Direct Fast2SMS call if mobile and key provided
-  if (!isEmail && cfg.provider === 'fast2sms' && cfg.apiKey) {
-    try {
-      const cleanPhone = target.replace(/[^0-9]/g, '').slice(-10);
-      await fetch('https://www.fast2sms.com/dev/bulkV2', {
-        method: 'POST',
-        headers: {
-          'authorization': cfg.apiKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          route: 'otp',
-          variables_values: code,
-          numbers: cleanPhone
-        })
-      });
-    } catch (err) {}
-  }
-
-  return { ok: true, message: `Dispatched to ${target}` };
 }
 
 function startResendCooldown(seconds) {
@@ -4725,54 +4634,6 @@ function startResendCooldown(seconds) {
       btnLabel.textContent = 'Resend OTP';
     }
   }, 1000);
-}
-
-function startExpiryCountdown(expiresAt) {
-  const timerDisplay = document.getElementById('otp-live-timer');
-  if (!timerDisplay) return;
-
-  function update() {
-    const leftMs = expiresAt - Date.now();
-    if (leftMs <= 0) {
-      clearInterval(otpExpiryInterval);
-      timerDisplay.textContent = 'Expired';
-      timerDisplay.className = 'font-mono text-[11px] font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200';
-      showOTPError('OTP expired. Click "Resend OTP" to generate a fresh code.');
-      return;
-    }
-    const totalSecs = Math.floor(leftMs / 1000);
-    const mins = Math.floor(totalSecs / 60);
-    const secs = totalSecs % 60;
-    timerDisplay.textContent = `Expires: ${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  }
-
-  update();
-  otpExpiryInterval = setInterval(update, 1000);
-}
-
-function autoFillLiveOTP() {
-  if (!currentLiveOTP || !currentLiveOTP.code) {
-    triggerToast('Please click "Send OTP" first');
-    return;
-  }
-  const digits = currentLiveOTP.code.split('');
-  digits.forEach((d, i) => {
-    const b = document.getElementById(`otp-box-${i + 1}`);
-    if (b) b.value = d;
-  });
-  hideOTPError();
-  const box6 = document.getElementById('otp-box-6');
-  if (box6) box6.focus();
-  triggerToast('✓ Live OTP auto-filled into boxes!');
-}
-
-function copyLiveOTP() {
-  if (!currentLiveOTP || !currentLiveOTP.code) return;
-  navigator.clipboard.writeText(currentLiveOTP.code).then(() => {
-    triggerToast(`OTP ${currentLiveOTP.code} copied!`);
-  }).catch(() => {
-    triggerToast(`OTP: ${currentLiveOTP.code}`);
-  });
 }
 
 function clearOTPBoxes() {
@@ -4814,529 +4675,129 @@ function hideOTPError() {
 }
 
 async function handleOTPLogin() {
-  const contactInput = document.getElementById('otp-mobile');
-  const contact = (contactInput ? contactInput.value : '').trim();
-
-  if (!contact) {
-    showOTPError('Please enter your mobile number or email address.');
-    if (contactInput) contactInput.focus();
-    return;
-  }
-
-  const isEmail = contact.includes('@');
-  if (isEmail) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact)) {
-      showOTPError('Please enter a valid email address.');
-      if (contactInput) contactInput.focus();
-      return;
+  if (otpBusy) return;
+  if (!currentLiveOTP) return showOTPError('Request an OTP first.');
+  const input = document.getElementById('otp-mobile');
+  const code = Array.from({ length: 6 }, (_, i) =>
+    document.getElementById('otp-box-' + (i + 1)).value
+  ).join('');
+  if (!/^\d{6}$/.test(code)) return showOTPError('Enter all six OTP digits.');
+  try {
+    const contact = normalizeOTPContact(input.value);
+    if (contact.target !== currentLiveOTP.target) {
+      throw new Error('Contact changed. Request a new OTP.');
     }
-  } else {
-    const cleanPhone = contact.replace(/[^0-9]/g, '').slice(-10);
-    if (cleanPhone.length !== 10) {
-      showOTPError('Please enter a valid 10-digit mobile number or email.');
-      if (contactInput) contactInput.focus();
-      return;
-    }
-  }
-
-  if (!currentLiveOTP) {
-    showOTPError('No OTP active. Please click "Send OTP" to receive your live code.');
-    return;
-  }
-
-  if (Date.now() > currentLiveOTP.expiresAt) {
-    showOTPError('This OTP has expired. Please click "Resend OTP" for a fresh code.');
-    return;
-  }
-
-  // Collect entered 6 digits
-  const enteredDigits = [];
-  for (let i = 1; i <= 6; i++) {
-    const b = document.getElementById(`otp-box-${i}`);
-    enteredDigits.push(b ? b.value.trim() : '');
-  }
-  const enteredCode = enteredDigits.join('');
-
-  if (enteredCode.length < 6) {
-    showOTPError('Please enter all 6 digits of the OTP.');
-    const firstEmpty = enteredDigits.findIndex(d => !d);
-    if (firstEmpty !== -1) {
-      const b = document.getElementById(`otp-box-${firstEmpty + 1}`);
-      if (b) b.focus();
-    }
-    return;
-  }
-
-  // Firebase Confirmation Verification
-  if (window.firebaseConfirmationResult) {
-    try {
-      const verifyBtn = document.getElementById('btn-verify-otp');
-      if (verifyBtn) {
-        verifyBtn.innerHTML = '<span class="material-symbols-outlined text-[20px] animate-spin">progress_activity</span><span>Verifying with Google...</span>';
-        verifyBtn.disabled = true;
-      }
-      
-      const userCredential = await window.firebaseConfirmationResult.confirm(enteredCode);
-      const fbUser = userCredential.user;
-      
-      hideOTPError();
-      if (otpResendInterval) clearInterval(otpResendInterval);
-      if (otpExpiryInterval) clearInterval(otpExpiryInterval);
-      window.firebaseConfirmationResult = null;
-
-      const currentUser = {
-        name: 'Prakash SK',
-        email: isEmail ? contact : (fbUser && fbUser.email) || 'prakashsk119@gmail.com',
-        mobile: isEmail ? '6383572077' : contact.replace(/[^0-9]/g, '').slice(-10),
-        role: 'GST Admin',
-        businessName: window.gstStore?.seller?.tradeName || 'SASMITH TRADERS',
-        gstin: window.gstStore?.seller?.gstin || '33BZRPS8264H1ZN',
-        firebaseUid: fbUser ? fbUser.uid : null,
-        loggedInAt: new Date().toISOString()
-      };
-
-      setActiveAuthUser(currentUser);
-      triggerToast(`✓ Real-time OTP Verified via Google Firebase! Welcome back, ${currentUser.name}`);
-      setTimeout(() => navigateTo('dashboard'), 350);
-      return;
-    } catch (fbConfirmErr) {
-      console.warn('Firebase confirmation error', fbConfirmErr);
-      showOTPError('Invalid OTP code. Please enter the exact code received from Google Firebase.');
-      const verifyBtn = document.getElementById('btn-verify-otp');
-      if (verifyBtn) {
-        verifyBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">verified_user</span><span>Verify & Sign In</span>';
-        verifyBtn.disabled = false;
-      }
-      return;
-    }
-  }
-
-  // Validate exact match (Session Mode / Fast2SMS)
-  if (enteredCode !== currentLiveOTP.code) {
-    showOTPError(`Incorrect OTP entered (${enteredCode}). Please check your code and try again.`);
-    const box1 = document.getElementById('otp-box-1');
-    if (box1) box1.focus();
-    return;
-  }
-
-  // OTP Verified Successfully!
-  hideOTPError();
-  if (otpResendInterval) clearInterval(otpResendInterval);
-  if (otpExpiryInterval) clearInterval(otpExpiryInterval);
-
-  const currentUser = {
-    name: 'Prakash SK',
-    email: isEmail ? contact : 'prakashsk119@gmail.com',
-    mobile: isEmail ? '6383572077' : contact.replace(/[^0-9]/g, '').slice(-10),
-    role: 'GST Admin',
-    businessName: window.gstStore?.seller?.tradeName || 'SASMITH TRADERS',
-    gstin: window.gstStore?.seller?.gstin || '33BZRPS8264H1ZN',
-    loggedInAt: new Date().toISOString()
-  };
-
-  setActiveAuthUser(currentUser);
-  triggerToast(`✓ Live OTP Verified! Welcome back, ${currentUser.name}`);
-
-  const verifyBtn = document.getElementById('btn-verify-otp');
-  if (verifyBtn) {
-    verifyBtn.innerHTML = '<span class="material-symbols-outlined text-[20px] animate-spin">progress_activity</span><span>Signing In...</span>';
-    verifyBtn.disabled = true;
-  }
-
-  setTimeout(() => {
+    otpBusy = true;
+    input.disabled = true;
+    document.getElementById('btn-verify-otp').disabled = true;
+    const data = await verifyGSTOTP(input.value, code);
+    gstAuthSession = data.session;
+    const identifier = data.user.email || data.user.phone;
+    setActiveAuthUser({
+      id: data.user.id,
+      name: identifier, email: identifier,
+      mobile: data.user.phone || '', role: 'User'
+    });
+    resetLiveOTPSessionUI();
+    triggerToast('OTP verified successfully.');
     navigateTo('dashboard');
-  }, 350);
-}
-
-// ====================================================================
-// SMS GATEWAY INTEGRATION (Fast2SMS / Twilio / Custom Webhook)
-// ====================================================================
-
-function openSmsGatewayModal() {
-  const modal = document.getElementById('sms-gateway-modal');
-  if (!modal) return;
-  modal.classList.remove('hidden');
-
-  // Load saved config
-  const cfg = getSmsGatewayConfig();
-  const providerEl = document.getElementById('sms-gateway-provider');
-  const keyEl = document.getElementById('sms-gateway-key');
-  const testPhoneEl = document.getElementById('sms-gateway-test-phone');
-  const phoneInput = document.getElementById('otp-mobile');
-
-  if (providerEl) providerEl.value = cfg.provider || 'firebase';
-  if (keyEl) keyEl.value = cfg.apiKey || '';
-  if (testPhoneEl) testPhoneEl.value = (phoneInput && phoneInput.value) || cfg.testPhone || '6383572077';
-
-  // Load Firebase config
-  const fbCfg = getFirebaseConfig();
-  const fbApiKeyEl = document.getElementById('firebase-api-key');
-  const fbAuthDomainEl = document.getElementById('firebase-auth-domain');
-  const fbProjectIdEl = document.getElementById('firebase-project-id');
-  const fbAppIdEl = document.getElementById('firebase-app-id');
-
-  if (fbApiKeyEl) fbApiKeyEl.value = fbCfg.apiKey || '';
-  if (fbAuthDomainEl) fbAuthDomainEl.value = fbCfg.authDomain || '';
-  if (fbProjectIdEl) fbProjectIdEl.value = fbCfg.projectId || '';
-  if (fbAppIdEl) fbAppIdEl.value = fbCfg.appId || '';
-
-  onSmsProviderChange();
-}
-
-function closeSmsGatewayModal() {
-  const modal = document.getElementById('sms-gateway-modal');
-  if (modal) modal.classList.add('hidden');
-}
-
-function getSmsGatewayConfig() {
-  try {
-    const raw = localStorage.getItem('gst_sms_gateway_config');
-    return raw ? JSON.parse(raw) : { provider: 'firebase', apiKey: '' };
-  } catch (e) {
-    return { provider: 'firebase', apiKey: '' };
+  } catch (error) {
+    showOTPError(error.message);
+  } finally {
+    otpBusy = false;
+    input.disabled = false;
+    resetOTPVerifyButton();
   }
 }
 
-function getFirebaseConfig() {
-  try {
-    const raw = localStorage.getItem('gst_firebase_config');
-    return raw ? JSON.parse(raw) : {
-      apiKey: '',
-      authDomain: '',
-      projectId: '',
-      appId: ''
-    };
-  } catch (e) {
-    return { apiKey: '', authDomain: '', projectId: '', appId: '' };
-  }
-}
+async function handleSignupSubmit() {
+  const name = document.getElementById("signup-name").value.trim();
+  const email = document.getElementById("signup-email").value.trim();
+  const mobile = document.getElementById("signup-mobile").value.trim();
+  const businessName = document.getElementById("signup-biz-name").value.trim();
+  const gstin = document.getElementById("signup-biz-gstin").value.trim();
+  const password = document.getElementById("signup-pwd").value;
+  const confirm = document.getElementById("signup-pwd-confirm").value;
 
-function ensureFirebaseInitialized() {
-  if (typeof firebase === 'undefined') return false;
-  const cfg = getFirebaseConfig();
-  if (!cfg || !cfg.apiKey || !cfg.projectId) return false;
-  if (!firebase.apps.length) {
-    try {
-      firebase.initializeApp(cfg);
-    } catch (e) {
-      console.warn('Firebase init error', e);
-      return false;
-    }
+  if (!name || !email || !businessName || !password) {
+    triggerToast("Please fill all required fields.");
+    return;
   }
-  return true;
-}
 
-function setupFirebaseRecaptcha() {
-  if (typeof firebase === 'undefined' || !ensureFirebaseInitialized()) return null;
-  if (window.recaptchaVerifier) return window.recaptchaVerifier;
+  if (password.length < 8) {
+    triggerToast("Password must contain at least 8 characters.");
+    return;
+  }
+
+  if (password !== confirm) {
+    triggerToast("Passwords do not match.");
+    return;
+  }
+
   try {
-    window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', {
-      size: 'invisible',
-      callback: () => {},
-      'expired-callback': () => {
-        if (window.recaptchaVerifier) {
-          try { window.recaptchaVerifier.render(); } catch (e) {}
+    const client = requireOTPClient();
+
+    const { data, error } = await client.auth.signUp({
+      email: email.toLowerCase(),
+      password,
+      options: {
+        data: {
+          name,
+          businessName,
+          gstin,
+          requested_mobile: mobile
         }
       }
     });
-    return window.recaptchaVerifier;
-  } catch (err) {
-    console.warn('reCAPTCHA notice:', err);
-    return null;
-  }
-}
 
-function handleFirebaseQuickPaste(text) {
-  if (!text) return;
-  const apiKeyMatch = text.match(/apiKey\s*:\s*["']([^"']+)["']/);
-  const authDomainMatch = text.match(/authDomain\s*:\s*["']([^"']+)["']/);
-  const projectIdMatch = text.match(/projectId\s*:\s*["']([^"']+)["']/);
-  const appIdMatch = text.match(/appId\s*:\s*["']([^"']+)["']/);
+    if (error) throw error;
 
-  const apiKeyEl = document.getElementById('firebase-api-key');
-  const authDomainEl = document.getElementById('firebase-auth-domain');
-  const projectIdEl = document.getElementById('firebase-project-id');
-  const appIdEl = document.getElementById('firebase-app-id');
-
-  if (apiKeyMatch && apiKeyEl) apiKeyEl.value = apiKeyMatch[1];
-  if (authDomainMatch && authDomainEl) authDomainEl.value = authDomainMatch[1];
-  if (projectIdMatch && projectIdEl) projectIdEl.value = projectIdMatch[1];
-  if (appIdMatch && appIdEl) appIdEl.value = appIdMatch[1];
-
-  if (apiKeyMatch || projectIdMatch) {
-    triggerToast('✓ Firebase config parsed and populated!');
-  }
-}
-
-function saveSmsGatewayConfig() {
-  const providerEl = document.getElementById('sms-gateway-provider');
-  const keyEl = document.getElementById('sms-gateway-key');
-  const testPhoneEl = document.getElementById('sms-gateway-test-phone');
-
-  const config = {
-    provider: (providerEl ? providerEl.value : 'firebase'),
-    apiKey: (keyEl ? keyEl.value.trim() : ''),
-    testPhone: (testPhoneEl ? testPhoneEl.value.trim() : '')
-  };
-
-  localStorage.setItem('gst_sms_gateway_config', JSON.stringify(config));
-
-  // Save Firebase Config
-  const fbApiKeyEl = document.getElementById('firebase-api-key');
-  const fbAuthDomainEl = document.getElementById('firebase-auth-domain');
-  const fbProjectIdEl = document.getElementById('firebase-project-id');
-  const fbAppIdEl = document.getElementById('firebase-app-id');
-
-  const fbConfig = {
-    apiKey: (fbApiKeyEl ? fbApiKeyEl.value.trim() : ''),
-    authDomain: (fbAuthDomainEl ? fbAuthDomainEl.value.trim() : ''),
-    projectId: (fbProjectIdEl ? fbProjectIdEl.value.trim() : ''),
-    appId: (fbAppIdEl ? fbAppIdEl.value.trim() : '')
-  };
-
-  localStorage.setItem('gst_firebase_config', JSON.stringify(fbConfig));
-
-  if (fbConfig.apiKey && typeof firebase !== 'undefined') {
-    ensureFirebaseInitialized();
-  }
-
-  triggerToast('✓ Authentication & SMS settings saved!');
-  closeSmsGatewayModal();
-
-  const deliveryNote = document.getElementById('otp-delivery-note');
-  if (deliveryNote) {
-    if (config.provider === 'firebase' && fbConfig.apiKey) {
-      deliveryNote.textContent = 'Google Firebase Phone Auth connected (10,000 Free SMS/Month)';
-    } else if (config.provider === 'fast2sms' && config.apiKey) {
-      deliveryNote.textContent = 'Fast2SMS Gateway connected for direct carrier delivery';
-    } else {
-      deliveryNote.textContent = 'Real-time OTP Engine active';
+    if (data.session) {
+      await client.auth.signOut();
     }
-  }
-}
 
-function onSmsProviderChange() {
-  const providerEl = document.getElementById('sms-gateway-provider');
-  const fbWrap = document.getElementById('firebase-config-wrap');
-  const keyWrap = document.getElementById('sms-provider-key-wrap');
-  const descEl = document.getElementById('sms-provider-desc');
-  if (!providerEl) return;
+    switchLoginMode("LOGIN_OTP");
 
-  const val = providerEl.value;
-  if (val === 'firebase') {
-    if (fbWrap) fbWrap.classList.remove('hidden');
-    if (keyWrap) keyWrap.classList.add('hidden');
-    if (descEl) descEl.textContent = 'Google Firebase dispatches real cellular OTP SMS worldwide without requiring Indian TRAI DLT registration.';
-  } else if (val === 'fast2sms' || val === 'twilio') {
-    if (fbWrap) fbWrap.classList.add('hidden');
-    if (keyWrap) keyWrap.classList.remove('hidden');
-    if (descEl) descEl.textContent = val === 'fast2sms' 
-      ? 'Fast2SMS provides direct OTP delivery across Indian telecom operators (DLT routing).'
-      : 'Twilio provides programmatic global SMS delivery.';
-  } else {
-    if (fbWrap) fbWrap.classList.add('hidden');
-    if (keyWrap) keyWrap.classList.add('hidden');
-    if (descEl) descEl.textContent = 'Direct Session Mode generates real dynamic 6-digit OTP codes with 1-click verification.';
-  }
-}
+    document.getElementById("otp-mobile").value = email;
 
-function toggleSmsKeyVisibility() {
-  const keyInput = document.getElementById('sms-gateway-key');
-  const eye = document.getElementById('sms-key-eye');
-  if (!keyInput || !eye) return;
-  if (keyInput.type === 'password') {
-    keyInput.type = 'text';
-    eye.textContent = 'visibility';
-  } else {
-    keyInput.type = 'password';
-    eye.textContent = 'visibility_off';
-  }
-}
+    handleContactInputChange(email);
 
-async function testSmsGateway() {
-  const phoneEl = document.getElementById('sms-gateway-test-phone');
-  const keyEl = document.getElementById('sms-gateway-key');
-  const providerEl = document.getElementById('sms-gateway-provider');
-  const statusEl = document.getElementById('sms-gateway-test-status');
-
-  const phone = (phoneEl ? phoneEl.value.trim() : '');
-  const key = (keyEl ? keyEl.value.trim() : '');
-  const provider = (providerEl ? providerEl.value : 'simulation');
-
-  if (!phone || phone.length !== 10) {
-    if (statusEl) {
-      statusEl.className = 'text-[11px] p-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 block';
-      statusEl.textContent = 'Please enter a valid 10-digit mobile number to test.';
+    if (!data.session) {
+      currentLiveOTP = {
+        target: email.toLowerCase(),
+        isEmail: true
+      };
     }
-    return;
+
+    triggerToast(
+      data.session
+        ? "Account created. Request an OTP to sign in."
+        : "Check your email for the verification OTP."
+    );
+
+  } catch (error) {
+    triggerToast(error.message);
   }
+}   
 
-  if (statusEl) {
-    statusEl.className = 'text-[11px] p-2 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 block';
-    statusEl.textContent = 'Sending test SMS...';
-  }
-
-  const testCode = Math.floor(100000 + Math.random() * 900000).toString();
-  const res = await dispatchSmsToGateway(phone, testCode, { provider, apiKey: key });
-
-  if (statusEl) {
-    if (res.ok) {
-      statusEl.className = 'text-[11px] p-2 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 block';
-      statusEl.textContent = `✓ ${res.message} (Test Code: ${testCode})`;
-    } else {
-      statusEl.className = 'text-[11px] p-2 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 block';
-      statusEl.textContent = `Notice: ${res.message} (Code: ${testCode})`;
-    }
-  }
-}
-
-async function dispatchSmsToGateway(phone, code, customConfig = null) {
-  const cfg = customConfig || getSmsGatewayConfig();
-  
-  // 1. Try serverless function /api/send-otp if available
+async function handleSignOut() {
   try {
-    const res = await fetch('/api/send-otp', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, code, provider: cfg.provider, apiKey: cfg.apiKey })
-    }).catch(() => null);
-
-    if (res && res.ok) {
-      const data = await res.json().catch(() => null);
-      if (data && data.ok) {
-        return { ok: true, message: data.message || `SMS dispatched via ${cfg.provider}` };
-      }
+    if (authClient) {
+      const { error } = await authClient.auth.signOut();
+      if (error) throw error;
     }
-  } catch (e) {
-    // continue
+    gstAuthSession = null;
+    localStorage.removeItem('gst_active_user');
+    resetLiveOTPSessionUI();
+    navigateTo('login', 'LOGIN_OTP');
+    triggerToast('Signed out of GST Billing.');
+  } catch (error) {
+    triggerToast(error.message);
   }
-
-  // 2. Direct Fast2SMS API call if key is provided
-  if (cfg.provider === 'fast2sms' && cfg.apiKey) {
-    try {
-      const fRes = await fetch('https://www.fast2sms.com/dev/bulkV2', {
-        method: 'POST',
-        headers: {
-          'authorization': cfg.apiKey,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          route: 'otp',
-          variables_values: code,
-          numbers: phone
-        })
-      });
-      const fData = await fRes.json().catch(() => null);
-      if (fData && fData.return) {
-        return { ok: true, message: `Real SMS dispatched to +91 ${phone} via Fast2SMS` };
-      } else {
-        return { ok: false, message: (fData && fData.message && fData.message[0]) || 'Fast2SMS: Delivered via on-screen live banner' };
-      }
-    } catch (err) {
-      return { ok: true, message: `Live OTP ${code} active (Fast2SMS direct network timeout)` };
-    }
-  }
-
-  // 3. Live On-Screen OTP Engine (Universal)
-  return {
-    ok: true,
-    message: `Live OTP ${code} generated and ready for instant verification`
-  };
 }
 
-function handleSignupSubmit() {
-  const nameInput = document.getElementById('signup-name');
-  const emailInput = document.getElementById('signup-email');
-  const mobileInput = document.getElementById('signup-mobile');
-  const bizInput = document.getElementById('signup-biz-name');
-  const gstinInput = document.getElementById('signup-biz-gstin');
-  const pwdInput = document.getElementById('signup-pwd');
-  const confirmPwdInput = document.getElementById('signup-pwd-confirm');
-
-  const name = (nameInput ? nameInput.value : '').trim() || 'Prakash SK';
-  const email = (emailInput ? emailInput.value : '').trim() || 'prakashsk119@gmail.com';
-  const mobile = (mobileInput ? mobileInput.value : '').trim();
-  const bizName = (bizInput ? bizInput.value : '').trim() || 'SASMITH TRADERS';
-  const gstin = (gstinInput ? gstinInput.value : '').trim().toUpperCase() || '33BZRPS8264H1ZN';
-  const pwd = pwdInput ? pwdInput.value : '';
-  const confirmPwd = confirmPwdInput ? confirmPwdInput.value : '';
-
-  if (!name) {
-    triggerToast('Please enter your full name.');
-    return;
-  }
-  if (!email || !email.includes('@')) {
-    triggerToast('Please enter a valid email address.');
-    return;
-  }
-  if (!pwd) {
-    triggerToast('Please create a password for your account.');
-    return;
-  }
-  if (confirmPwd && pwd !== confirmPwd) {
-    triggerToast('Passwords do not match! Please verify your password.');
-    return;
-  }
-
-  const currentUser = {
-    name: name,
-    email: email,
-    mobile: mobile,
-    password: pwd,
-    role: 'GST Admin',
-    businessName: bizName,
-    gstin: gstin,
-    createdAt: new Date().toISOString(),
-    loggedInAt: new Date().toISOString()
-  };
-
-  // Persist registered user into localStorage
-  try {
-    let users = [];
-    const stored = localStorage.getItem('gst_registered_users');
-    if (stored) users = JSON.parse(stored);
-    const existingIdx = users.findIndex(u => u.email.toLowerCase() === email.toLowerCase());
-    if (existingIdx >= 0) {
-      users[existingIdx] = currentUser;
-    } else {
-      users.push(currentUser);
-    }
-    localStorage.setItem('gst_registered_users', JSON.stringify(users));
-  } catch (e) {}
-
-  if (window.gstStore && window.gstStore.seller) {
-    window.gstStore.seller.tradeName = bizName;
-    window.gstStore.seller.legalName = bizName;
-    window.gstStore.seller.gstin = gstin;
-    window.gstStore.seller.email = email;
-    if (mobile) window.gstStore.seller.phone = mobile;
-    window.gstStore.seller.authorizedSignatory = name;
-  }
-
-  setActiveAuthUser(currentUser);
-  triggerToast(`Account created successfully! Welcome to GST Billing, ${name}.`);
-  setTimeout(() => {
-    initAppTheme();
-    initAppFont();
-    if (typeof initSupabaseBackend === 'function') {
-      initSupabaseBackend();
-    }
-    navigateTo('dashboard');
-  }, 400);
-}
-
-function handleSignOut() {
-  triggerToast('Signed out of GST Billing.');
-  navigateTo('login', 'LOGIN_PASSWORD');
-}
-
-function quickDemoLogin(role = 'admin') {
-  const user = DEFAULT_AUTH_USER;
-  setActiveAuthUser(user);
-  triggerToast(`Signed in: ${user.businessName} (${user.name})`);
-  setTimeout(() => {
-    navigateTo('dashboard');
-  }, 350);
+function quickDemoLogin() {
+  navigateTo('login', 'LOGIN_OTP');
 }
 
 // ==========================================
@@ -8105,7 +7566,10 @@ const APP_THEMES = {
   teal: { name: 'Teal', dot: 'bg-teal-600 ring-teal-300' },
   amber: { name: 'Amber', dot: 'bg-amber-600 ring-amber-300' },
   crimson: { name: 'Crimson', dot: 'bg-rose-700 ring-rose-300' },
-  obsidian: { name: 'Obsidian', dot: 'bg-zinc-800 ring-zinc-400' }
+ obsidian: {
+    name: 'Obsidian Gold',
+    dot: 'bg-[#C9A45C] ring-[#EBD5AC]'
+}
 };
 
 function toggleThemePaletteDropdown() {
@@ -8167,7 +7631,7 @@ document.addEventListener('click', (e) => {
 });
 
 // Event Listeners
-window.addEventListener('DOMContentLoaded', () => {
+window.addEventListener('DOMContentLoaded', async () => {
   const searchInput = document.getElementById('invoices-search-input');
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
@@ -8218,7 +7682,34 @@ window.addEventListener('DOMContentLoaded', () => {
   if (typeof initSupabaseBackend === 'function') {
     initSupabaseBackend();
   }
-  navigateTo('dashboard');
+  navigateTo('login', 'LOGIN_OTP');
+  if (authClient) {
+    try {
+      const { data, error } = await authClient.auth.getSession();
+      if (error) throw error;
+      if (data.session) {
+        const { data: verified, error: userError } = await authClient.auth.getUser();
+        if (!userError && verified.user) {
+          gstAuthSession = data.session;
+          const identifier = verified.user.email || verified.user.phone;
+          setActiveAuthUser({ id: verified.user.id, name: identifier,
+            email: identifier, mobile: verified.user.phone || '', role: 'User' });
+          navigateTo('dashboard');
+        }
+      }
+    } catch (error) {
+      triggerToast('Session unavailable. Please sign in again.');
+    }
+    authClient.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT') {
+        gstAuthSession = null;
+        localStorage.removeItem('gst_active_user');
+        navigateTo('login', 'LOGIN_OTP');
+      } else if (event === 'TOKEN_REFRESHED' && gstAuthSession) {
+        gstAuthSession = session;
+      }
+    });
+  }
 });
 
 // ==============================================
@@ -8748,23 +8239,22 @@ window.deleteBankAccountItem = deleteBankAccountItem;
 // Live OTP Engine Exports
 window.initLiveOTPEngine = initLiveOTPEngine;
 window.sendLiveOTP = sendLiveOTP;
-window.autoFillLiveOTP = autoFillLiveOTP;
-window.copyLiveOTP = copyLiveOTP;
+
+
 window.clearOTPBoxes = clearOTPBoxes;
 window.handleOTPLogin = handleOTPLogin;
 window.onMobileInputReady = onMobileInputReady;
-window.openSmsGatewayModal = openSmsGatewayModal;
-window.closeSmsGatewayModal = closeSmsGatewayModal;
-window.saveSmsGatewayConfig = saveSmsGatewayConfig;
-window.onSmsProviderChange = onSmsProviderChange;
-window.toggleSmsKeyVisibility = toggleSmsKeyVisibility;
-window.testSmsGateway = testSmsGateway;
-window.openWhatsAppOTP = openWhatsAppOTP;
-window.openSmsOTP = openSmsOTP;
+
+
+
+
+
+
+
+
 window.handleContactInputChange = handleContactInputChange;
-window.showDevOTPCode = showDevOTPCode;
-window.autoFillRevealedOTP = autoFillRevealedOTP;
-window.getFirebaseConfig = getFirebaseConfig;
-window.ensureFirebaseInitialized = ensureFirebaseInitialized;
-window.setupFirebaseRecaptcha = setupFirebaseRecaptcha;
-window.handleFirebaseQuickPaste = handleFirebaseQuickPaste;
+
+
+
+
+

@@ -11,7 +11,33 @@
     touch-action: manipulation;
   }
 }
+#otp-mobile {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  pointer-events: auto;
+}
 
+#otp-boxes-container {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.otp-digit-box {
+  width: 100%;
+  min-width: 0;
+}
+
+#otp-send-btn {
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+#otp-test-mode-box,
+#otp-live-timer,
+#sms-gateway-modal,
+button[onclick="openSmsGatewayModal()"] {
+  display: none !important;
+}
 /* Custom scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
@@ -589,4 +615,183 @@ img, svg {
 .otp-digit-box:focus {
   border-color: #f59e0b !important;
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25) !important;
+}
+/* =========================================
+   OBSIDIAN & CHAMPAGNE GOLD - LUXURY THEME
+   ========================================= */
+
+html[data-theme="obsidian"] {
+    --color-accent: #927032;
+    --color-accent-hover: #765820;
+    --color-accent-light: #F5ECD9;
+    --color-accent-border: #EBD5AC;
+    --color-accent-text: #765820;
+    --color-sidebar-active: #39332A;
+    --color-accent-ring: rgba(201, 164, 92, 0.25);
+    --color-theme-name: "Obsidian Gold";
+
+    --luxury-black: #18181B;
+    --luxury-gold: #C9A45C;
+    --luxury-gold-hover: #D4B477;
+    --luxury-background: #FAF8F3;
+    --luxury-white: #FFFFFF;
+    --luxury-border: #E8E2D6;
+    --luxury-text: #18181B;
+    --luxury-muted: #78716C;
+}
+
+@media screen {
+
+    /* Main background */
+    html[data-theme="obsidian"]:not(.dark) body,
+    html[data-theme="obsidian"]:not(.dark) .bg-surface,
+    html[data-theme="obsidian"]:not(.dark) .bg-background {
+        background-color: #FAF8F3 !important;
+    }
+
+    /* Sidebar */
+    html[data-theme="obsidian"] #app-sidebar,
+    html[data-theme="obsidian"] #app-sidebar .bg-primary-container {
+        background-color: #18181B !important;
+    }
+
+    html[data-theme="obsidian"] #app-sidebar nav a {
+        color: #D4D4D8 !important;
+        border-radius: 8px;
+        transition: background-color 0.2s ease;
+    }
+
+    html[data-theme="obsidian"] #app-sidebar nav a:hover {
+        background-color: #302B24 !important;
+        color: #E5C58A !important;
+    }
+
+    /* Active sidebar menu */
+    html[data-theme="obsidian"] #app-sidebar .bg-tertiary-container {
+        background-color: #39332A !important;
+        color: #E5C58A !important;
+    }
+
+    html[data-theme="obsidian"] #app-sidebar .bg-tertiary-container span {
+        color: #E5C58A !important;
+    }
+
+    /* Header */
+    html[data-theme="obsidian"]:not(.dark) #app-header {
+        background-color: #FFFFFF !important;
+        border-bottom: 1px solid #E8E2D6 !important;
+        box-shadow: 0 2px 10px rgba(24, 24, 27, 0.04);
+    }
+
+    /* Champagne gold primary buttons */
+    html[data-theme="obsidian"] .bg-secondary-container {
+        background-color: #C9A45C !important;
+        color: #18181B !important;
+    }
+
+    html[data-theme="obsidian"] button.bg-secondary-container:hover {
+        background-color: #D4B477 !important;
+    }
+
+    html[data-theme="obsidian"] .bg-secondary-fixed {
+        background-color: #EBD5AC !important;
+    }
+
+    html[data-theme="obsidian"] .bg-secondary-fixed-dim {
+        background-color: #C9A45C !important;
+    }
+
+    html[data-theme="obsidian"] .bg-secondary {
+        background-color: #927032 !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) .text-secondary {
+        color: #927032 !important;
+    }
+
+    /* AI Copilot */
+    html[data-theme="obsidian"] button[onclick="openAIDrawer()"] {
+        background-color: #292524 !important;
+        color: #F5E6C8 !important;
+        border: 1px solid #C9A45C !important;
+        box-shadow: none !important;
+        animation: none !important;
+    }
+
+    html[data-theme="obsidian"] button[onclick="openAIDrawer()"] span {
+        color: #F5E6C8 !important;
+    }
+
+    html[data-theme="obsidian"] .ai-glow {
+        animation: none !important;
+        box-shadow: none !important;
+    }
+
+    /* White dashboard cards */
+    html[data-theme="obsidian"]:not(.dark) #view-dashboard .bg-surface-container-lowest {
+        background-color: #FFFFFF !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) #view-dashboard .rounded-xl {
+        border-radius: 12px !important;
+        border-color: #E8E2D6 !important;
+        box-shadow: 0 3px 12px rgba(24, 24, 27, 0.04);
+    }
+
+    /* Warm neutral surfaces */
+    html[data-theme="obsidian"]:not(.dark) .bg-surface-container {
+        background-color: #F1EDE5 !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) .bg-surface-container-high {
+        background-color: #EDE6D9 !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) .bg-surface-container-low {
+        background-color: #F7F4ED !important;
+    }
+
+    /* Accent text */
+    html[data-theme="obsidian"]:not(.dark) .text-outline,
+    html[data-theme="obsidian"]:not(.dark) .text-on-surface-variant {
+        color: #78716C !important;
+    }
+
+    /* Table headers */
+    html[data-theme="obsidian"]:not(.dark) thead {
+        background-color: #F1EDE5 !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) thead th {
+        color: #57534E !important;
+        font-weight: 600 !important;
+    }
+
+    html[data-theme="obsidian"]:not(.dark) tbody tr:hover {
+        background-color: #FAF8F3 !important;
+    }
+
+    /* OTP input focus */
+    html[data-theme="obsidian"] .otp-digit-box:focus {
+        border-color: #C9A45C !important;
+        box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.15) !important;
+    }
+
+    /* Scrollbar */
+    html[data-theme="obsidian"] ::-webkit-scrollbar-thumb {
+        background: #C5B69A;
+        border-radius: 10px;
+    }
+}
+
+/* Financial number formatting */
+html[data-theme="obsidian"] .font-tabular {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html[data-theme="obsidian"] .nav-transition {
+        transition: none !important;
+    }
 }
