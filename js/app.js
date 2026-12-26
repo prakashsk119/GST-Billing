@@ -93,6 +93,7 @@ try {
     else if (view === 'ewaybills') headerTitle.textContent = 'e-Waybills';
     else if (view === 'ledgers') headerTitle.textContent = 'Customer Ledgers & Balances';
     else if (view === 'banking') headerTitle.textContent = 'Banking';
+    else if (view === 'inventory') headerTitle.textContent = 'Inventory';
     else if (view === 'settings') headerTitle.textContent = 'Settings';
     else if (view === 'reports') headerTitle.textContent = 'GST Compliance & Reports';
     else if (view === 'login') headerTitle.textContent = 'Sign In / Authentication';
@@ -204,6 +205,10 @@ classList.remove('hidden');
       .classList.remove('hidden');
 
     initGSTSettings();
+
+  } else if (view === 'inventory') {
+
+    renderInventoryView();
 
 } else if (view === 'purchases') {
 

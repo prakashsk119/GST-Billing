@@ -698,19 +698,31 @@ document.documentElement.classList.add('gst-auth-loading');
                   <span>Switch Account / Portal</span>
                 </div>
               </div>
-              <div class="border-t border-outline-variant/20 pt-1">
-                <div onclick="toggleUserDropdown(); handleSignOut()" class="px-4 py-2 hover:bg-error-container/20 text-error flex items-center gap-2 cursor-pointer font-bold">
-                  <span class="material-symbols-outlined text-[16px]">logout</span>
-                  <span>Lock / Sign Out</span>
-                  <button
-    type="button"
-    onclick="linkMobileNumber()"
-    class="w-full px-4 py-3 text-sm font-semibold
-          bg-amber-400 hover:bg-amber-500 rounded-xl">
-    Link Mobile Number
-  </button>
-                </div>
-              </div>
+        <div class="profile-actions">
+
+    <button type="button"
+            class="profile-action-btn link-mobile-btn"
+            onclick="toggleUserDropdown(); linkMobileNumber()">
+
+        <span class="material-symbols-outlined notranslate"
+              translate="no">smartphone</span>
+
+        <span>Link Mobile Number</span>
+
+    </button>
+
+    <button type="button"
+            class="profile-action-btn profile-logout-btn"
+            onclick="toggleUserDropdown(); handleSignOut()">
+
+        <span class="material-symbols-outlined notranslate"
+              translate="no">logout</span>
+
+        <span>Lock / Sign Out</span>
+
+    </button>
+
+</div>
             </div>
           </div>
         </div>
@@ -7358,6 +7370,7 @@ document.documentElement.classList.add('gst-auth-loading');
   <script src="js/item-memory.js?v=1.0"></script>
   <script src="js/official-eway.js?v=1.0"></script>
   <script src="js/purchase-bills.js?v=1.0"></script>
+  <script src="js/inventory.js?v=1.0"></script>
     <!-- ==================================================== -->
     <!-- MODAL: ADD / EDIT BANK & CASH ACCOUNT (#account-modal) -->
     <!-- ==================================================== -->
@@ -8444,9 +8457,3 @@ translationObserver.observe(document.body, {
 </script>
   </body>
   </html>
-
-
-
-
-
-
