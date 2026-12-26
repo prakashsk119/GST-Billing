@@ -103,11 +103,30 @@ function navigateTo(view, param = null) {
   } else if (view === 'create') {
     initCreateInvoiceForm();
     document.getElementById('view-create').classList.remove('hidden');
-  } else if (view === 'invoice-detail') {
-    const invId = param || window.gstStore.activeInvoiceId;
+ } else if (view === 'invoice-detail') {
+
+    const invId = param ||
+        window.gstStore.activeInvoiceId;
+
+    const inv = window.gstStore.getInvoiceById(
+        invId
+    );
+
     renderInvoiceDetail(invId);
-    document.getElementById('view-invoice-detail').classList.remove('hidden');
-  } else if (view === 'quotations') {
+
+    document.getElementById(
+        'view-invoice-detail'
+    ).classList.remove('hidden');
+
+    requestAnimationFrame(() => {
+
+        renderSavedInvoiceWorkspace(inv);
+
+    });
+
+classList.remove('hidden');
+
+} else if (view === 'quotations') {
     renderQuotationsView();
     document.getElementById('view-quotations').classList.remove('hidden');
   } else if (view === 'create-quotation') {
@@ -146,123 +165,67 @@ function navigateTo(view, param = null) {
   } else if (view === 'ledgers') {
     renderLedgersView();
     document.getElementById('view-ledgers').classList.remove('hidden');
-  } else if (view === 'banking') {
+  }    else if (view === 'banking') {
 
     const bankingView = document.getElementById(
-        'view-banking'
+      'view-banking'
     );
 
     const workspace = document.querySelector(
-        '#main-workspace main'
+      '#main-workspace main'
     );
 
     if (bankingView && workspace) {
 
-        if (bankingView.parentElement !== workspace) {
-            workspace.appendChild(bankingView);
-        }
+      if (bankingView.parentElement !== workspace) {
+        workspace.appendChild(bankingView);
+      }
 
-        bankingView.classList.remove('hidden');
+      bankingView.classList.remove('hidden');
 
-        renderBankingView();
+      renderBankingView();
 
     } else {
-        console.error('Banking workspace not found');
+      console.error('Banking workspace not found');
     }
-} else if (view === 'settings') {
+
+  } else if (view === 'settings') {
 
     document.getElementById('view-settings')
-        .classList.remove('hidden');
+      .classList.remove('hidden');
 
     initGSTSettings();
-function initGSTSettings() {
 
-    const section = document.getElementById(
-        'view-settings'
-    );
+} else if (view === 'purchases') {
 
-    const workspace = document.querySelector(
-        '#main-workspace main'
-    );
+    renderPurchaseBills();
 
-    if (!section || !workspace) {
-        console.error('Settings section or workspace missing');
-        return;
-    }
+} else if (view === 'reports') {
 
-    // Ensure Settings is inside the main workspace
-    if (section.parentElement !== workspace) {
+    document.getElementById('view-reports')
+      .classList.remove('hidden');
 
-        const placeholder = document.getElementById(
-            'view-placeholder'
-        );
+    initGSTReports();
 
-        if (placeholder && placeholder.parentElement === workspace) {
-
-            workspace.insertBefore(section, placeholder);
-
-        } else {
-
-            workspace.appendChild(section);
-
-        }
-    }
-
-    const grid = document.getElementById('settings-grid');
-
-    if (!grid) return;
-
-    grid.innerHTML = GST_SETTINGS_MENU.map(item => `
-
-        <button type="button"
-                class="settings-card"
-                onclick="openGSTSetting('${item.id}')">
-
-            <div class="settings-card-top">
-
-                <div class="settings-card-icon">
-
-                    <span class="material-symbols-outlined">
-                        ${item.icon}
-                    </span>
-
-                </div>
-
-                <span class="material-symbols-outlined
-                             settings-card-arrow">
-                    chevron_right
-                </span>
-
-            </div>
-
-            <h3>${item.title}</h3>
-
-            <p>${item.description}</p>
-
-        </button>
-
-    `).join('');
-
-    closeSettingsPanel();
-
-    window.scrollTo({
-        top: 0,
-        left: 0,
-        behavior: 'instant'
-    });
-}
   } else {
+
     renderPlaceholderView(view);
-    document.getElementById('view-placeholder').classList.remove('hidden');
+
+    document.getElementById('view-placeholder')
+      .classList.remove('hidden');
   }
 
-  if (view !== 'login') {
+   if (view !== 'login') {
     renderCompanySupplierDetails();
   }
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({
+    top: 0,
+    behavior: 'smooth'
+  });
 }
 
+// Toast notification helper
 // Toast notification helper
 function triggerToast(message) {
   const toast = document.getElementById('toast');
@@ -915,7 +878,19 @@ function initCreateInvoiceForm() {
   window.activeCustomDispatchAddress = null;
   window.activeCustomShippingAddress = null;
   resetAddressPreviews();
+[
+    'create-inv-vehicle-number',
+    'create-inv-transport-mode',
+    'create-inv-sales-person'
+].forEach(id => {
 
+    const element = document.getElementById(id);
+
+    if (element) {
+        element.value = '';
+    }
+renderAdditionalInvoiceDetails();
+});
   const nextNum = window.gstStore.getNextInvoiceNumber();
   const numInput = document.getElementById('create-inv-number');
   if (numInput) numInput.value = nextNum;
@@ -930,10 +905,11 @@ setPaymentTermsDays(preferences.dueDays ?? 15);
   populateCustomerDropdown();
   populateCatalogPicker();
 
-  if (activeCreateInvoiceItems.length === 0) {
-    loadBillTemplate('it-services');
-  } else {
+ if (activeCreateInvoiceItems.length === 0) {
+    addCreateInvoiceItem();
+} else {
     renderCreateInvoiceItems();
+
   }const termsInput = document.getElementById(
     'create-inv-terms'
 );
@@ -1187,6 +1163,35 @@ function escapeHtml(str) {
 }
 
 function handleDocTypeChange(val) {
+  const exportPanel = document.getElementById(
+    'export-invoice-details'
+);
+
+const isExport = val === 'export-invoice';
+
+if (exportPanel) {
+    exportPanel.classList.toggle('hidden', !isExport);
+}
+
+const heading = document.querySelector(
+    '#view-create h1'
+);
+
+if (heading) {
+    heading.textContent = isExport
+        ? 'Create Export Invoice'
+        : 'Create Invoice';
+}
+
+const header = document.getElementById(
+    'header-view-title'
+);
+
+if (header) {
+    header.textContent = isExport
+        ? 'Create Export Invoice'
+        : 'Create Invoice';
+}
   const prefixSelect = document.getElementById('create-inv-prefix');
   if (val === 'bill-of-supply') {
     if (prefixSelect) prefixSelect.value = 'BOS/26/';
@@ -1422,7 +1427,9 @@ function recalculateCreateInvoice() {
   const cust = window.gstStore.customers.find(c => c.id === custId) || window.gstStore.customers[0];
   
   const sellerStateCode = window.gstStore.seller.stateCode || '27';
-  const isIntraState = cust.stateCode === sellerStateCode;
+const isIntraState =
+    String(getInvoiceSupply(cust).code) ===
+    String(sellerStateCode);
 
   let subtotal = 0;
   let totalDiscount = 0;
@@ -1626,8 +1633,21 @@ function submitCreateInvoice(isDraft = false) {
     consigneeAddress: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.fullText : cust.address,
     consigneeState: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.state : cust.state,
     placeOfSupply: `${cust.stateCode} - ${cust.state}`,
-    stateCode: cust.stateCode,
-    reverseCharge: 'No',
+   stateCode: cust.stateCode,
+
+reverseCharge: 'No',
+
+vehicleNumber: document.getElementById(
+    'create-inv-vehicle-number'
+)?.value.trim() || '',
+
+transportMode: document.getElementById(
+    'create-inv-transport-mode'
+)?.value || '',
+
+salesPerson: document.getElementById(
+    'create-inv-sales-person'
+)?.value.trim() || '',
     isEInvoiced: true,
     irn: window.gstStore.generateIrnHash(),
     status: isDraft ? 'DRAFT' : 'UNPAID',
@@ -1645,7 +1665,19 @@ function submitCreateInvoice(isDraft = false) {
     terms: document.getElementById('create-inv-terms') ? document.getElementById('create-inv-terms').value : '1. Payment due within 15 days.'
   };
 
-  window.gstStore.addInvoice(newInvoice);
+ Object.assign(
+    newInvoice,
+    getAdditionalInvoiceData()
+);
+
+const supply = getInvoiceSupply(cust);
+
+newInvoice.placeOfSupply = supply.code +
+    ' - ' + supply.name;
+
+newInvoice.placeOfSupplyCode = supply.code;
+
+window.gstStore.addInvoice(newInvoice);
   activeCreateInvoiceItems = [];
   window.activeCustomDispatchAddress = null;
   window.activeCustomShippingAddress = null;
@@ -1699,6 +1731,19 @@ function renderInvoiceDetail(invId) {
   window.gstStore.activeInvoiceId = inv.id;
 
   const seller = window.gstStore.seller;
+  const logoEl = document.getElementById(
+    'detail-seller-logo'
+);
+
+if (logoEl) {
+
+    logoEl.src =
+        seller.logo ||
+        seller.logoUrl ||
+        seller.logoData ||
+        'assets/sasmith-logo.jpg';
+
+}
   const isIntraState = inv.stateCode === seller.stateCode;
 
   // Header meta
@@ -1720,13 +1765,13 @@ function renderInvoiceDetail(invId) {
   if (revEl) revEl.textContent = inv.reverseCharge || 'NO';
 
   const vehEl = document.getElementById('detail-vehicle-no');
-  if (vehEl) vehEl.textContent = inv.vehicleNumber || 'TN66K4834';
+  if (vehEl) vehEl.textContent = inv.vehicleNumber || '-';
 
   const transEl = document.getElementById('detail-transport-mode');
-  if (transEl) transEl.textContent = inv.transportMode || 'Road';
+  if (transEl) transEl.textContent = inv.transportMode || '-';
 
   const spEl = document.getElementById('detail-salesperson');
-  if (spEl) spEl.textContent = inv.salesPerson || 'selvam';
+  if (spEl) spEl.textContent = inv.salesPerson || '-';
 
   // IRN Strip
   const shortIrn = inv.irn ? `${inv.irn.substring(0, 14)}...${inv.irn.substring(56)}` : 'IRN Verified';
@@ -2034,14 +2079,15 @@ function renderInvoiceDetail(invId) {
       `;
     }
   }
-
+renderCommonInvoicePreview(inv);
   // Wire buttons on detail screen
   document.getElementById('detail-whatsapp-btn').onclick = () => openWhatsAppModal(inv.id);
   document.getElementById('detail-pdf-btn').onclick = () => printInvoice(inv.id);
   document.getElementById('detail-more-eway').onclick = () => openEWayModal(inv.id);
   document.getElementById('detail-more-duplicate').onclick = () => duplicateInvoice(inv.id);
   document.getElementById('detail-more-credit').onclick = () => openCreditNoteModal(inv.id);
-  document.getElementById('detail-more-print').onclick = () => printInvoice(inv.id);
+document.getElementById('detail-pdf-btn').onclick =
+    () => downloadWhatsAppInvoicePdf(inv);
 }
 
 // ==========================================
@@ -3835,13 +3881,19 @@ function deletePaymentReceiptItem(id) {
 }
 
 // Print Handler
-function printInvoice(id) {
-  if (id) {
-    navigateTo('invoice-detail', id);
-  }
-  setTimeout(() => {
-    window.print();
-  }, 200);
+// Print Handler - Common Invoice PDF
+function printInvoice(id = null) {
+
+    const invoiceId = id ||
+        window.gstStore.activeInvoiceId;
+
+    const inv = window.gstStore.getInvoiceById(
+        invoiceId
+    );
+
+    if (!inv) return;
+
+    downloadWhatsAppInvoicePdf(inv);
 }
 
 // WhatsApp Share Modal
@@ -3886,32 +3938,819 @@ function closeWhatsAppModal() {
   if (modal) modal.classList.add('hidden');
 }
 
-function downloadWhatsAppInvoicePdf(targetInv = null) {
-  const inv = targetInv || currentWhatsAppInvoice || window.gstStore.getInvoiceById(window.gstStore.activeInvoiceId);
-  if (!inv) return;
-  triggerToast(`Downloading ${inv.invoiceNumber}.pdf...`);
+async function downloadWhatsAppInvoicePdf(targetInv = null) {
 
-  // Render detail view to populate invoice card
-  renderInvoiceDetail(inv.id);
-  const element = document.getElementById('invoice-detail-card');
+    const inv = targetInv ||
+        currentWhatsAppInvoice ||
+        window.gstStore.getInvoiceById(
+            window.gstStore.activeInvoiceId
+        );
 
-  if (window.html2pdf && element) {
-    const opt = {
-      margin: [6, 6, 6, 6],
-      filename: `${inv.invoiceNumber}.pdf`,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-    };
-    window.html2pdf().set(opt).from(element).save().then(() => {
-      triggerToast(`Downloaded ${inv.invoiceNumber}.pdf directly to your computer!`);
-    }).catch(err => {
-      console.warn('html2pdf fallback to print', err);
-      printInvoice(inv.id);
-    });
-  } else {
-    printInvoice(inv.id);
-  }
+    if (!inv) return;
+
+    if (!window.html2pdf) {
+        triggerToast('PDF library not loaded');
+        return;
+    }
+
+    const seller = window.gstStore.seller || {};
+
+    const esc = value => String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const money = value => Number(value || 0)
+        .toLocaleString('en-IN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+
+    const intraState =
+        String(inv.stateCode) ===
+        String(seller.stateCode);
+
+    const invoiceDate = (inv.issueDate || '')
+        .split('-').reverse().join('-');
+
+    const buyerState = (inv.placeOfSupply || '')
+        .replace(/^\d+\s*-\s*/, '');
+
+    const logo = seller.logo ||
+        seller.logoUrl ||
+        seller.logoData ||
+        'assets/sasmith-logo.jpg';
+
+    const items = inv.items || [];
+
+    const itemRows = items.map((item, index) => `
+        <tr>
+            <td>${index + 1}</td>
+            <td class="product-name">
+                ${esc(item.name)}
+            </td>
+            <td>${esc(item.hsn)}</td>
+            <td>${esc(item.quantity)}</td>
+            <td>${esc(item.unit)}</td>
+            <td>${money(item.rate)}</td>
+            <td class="taxable">
+                ${money(item.taxableAmount)}
+            </td>
+            <td>
+                ${Number(intraState
+                    ? item.cgstRate || 0
+                    : item.igstRate || 0).toFixed(2)}%
+            </td>
+            <td>
+                ${money(intraState
+                    ? item.cgstAmount
+                    : item.igstAmount)}
+            </td>
+            <td>
+                ${intraState
+                    ? Number(item.sgstRate || 0)
+                        .toFixed(2) + '%'
+                    : '-'}
+            </td>
+            <td>
+                ${intraState
+                    ? money(item.sgstAmount)
+                    : '-'}
+            </td>
+            <td>
+                <b>₹ ${money(item.total)}</b>
+            </td>
+        </tr>
+    `).join('');
+
+    const emptyHeight = Math.max(
+        0, 300 - items.length * 24
+    );
+
+    const style = document.createElement('style');
+
+    style.textContent = `
+
+        .sss-invoice,
+        .sss-invoice * {
+            box-sizing: border-box;
+        }
+
+        .sss-invoice {
+            width: 744px !important;
+            min-width: 744px !important;
+            max-width: 744px !important;
+            background: #fff !important;
+            color: #000 !important;
+            font-family: Arial, sans-serif !important;
+            font-size: 11px;
+            line-height: 1.35;
+            margin: 0;
+            padding: 0;
+            overflow: visible !important;
+            text-align: left;
+        }
+
+        .sss-invoice p {
+            margin: 4px 0;
+            color: #000 !important;
+            overflow-wrap: anywhere;
+        }
+
+        .sss-invoice h1,
+        .sss-invoice h2,
+        .sss-invoice h3 {
+            margin: 0;
+            font-family: Arial, sans-serif !important;
+            font-weight: bold !important;
+            color: #000 !important;
+        }
+
+        .sss-heading {
+            position: relative;
+            text-align: center;
+            padding: 18px 0 8px;
+        }
+
+        .sss-heading h1 {
+            font-size: 17px;
+            margin-top: 10px;
+        }
+
+        .sss-original {
+            text-align: right;
+            font-size: 9px;
+            font-style: italic;
+        }
+
+        .sss-document {
+            border: 1.5px solid #000;
+        }
+
+        .sss-top {
+            display: grid;
+            grid-template-columns: 50% 50%;
+            min-height: 158px;
+            border-bottom: 1px solid #000;
+        }
+
+        .sss-seller {
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            padding: 8px;
+            border-right: 1px solid #000;
+        }
+
+        .sss-logo {
+            width: 75px !important;
+            height: 75px !important;
+            object-fit: contain;
+            flex-shrink: 0;
+        }
+
+        .sss-seller-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .sss-seller h2 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        .sss-meta {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0,1fr));
+            align-content: start;
+        }
+
+        .sss-meta > div {
+            text-align: center;
+            padding: 5px 3px;
+            overflow-wrap: anywhere;
+        }
+
+        .sss-meta > div:nth-child(-n+3) {
+            border-bottom: 1px solid #000;
+        }
+
+        .sss-meta strong {
+            display: block;
+            font-size: 11px;
+            white-space: normal;
+        }
+
+        .sss-state {
+            display: inline-block;
+            border: 1px solid #000;
+            border-radius: 3px;
+            padding: 0 4px;
+            margin-left: 4px;
+        }
+
+        .sss-parties {
+            display: grid;
+            grid-template-columns: 50% 50%;
+            min-height: 150px;
+            border-bottom: 1px solid #000;
+        }
+
+        .sss-parties > div:first-child {
+            border-right: 1px solid #000;
+        }
+
+        .sss-party-title {
+            font-weight: bold;
+            padding: 4px;
+            border-bottom: 1px solid #000;
+        }
+
+        .sss-party-body {
+            padding: 8px;
+        }
+
+        .sss-items {
+            width: 100% !important;
+            min-width: 0 !important;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 9px;
+        }
+
+        .sss-items th,
+        .sss-items td {
+            border-right: 1px solid #c5c5c5;
+            padding: 4px 2px;
+            text-align: center;
+            white-space: normal;
+            overflow-wrap: anywhere;
+            font-family: Arial, sans-serif !important;
+            color: #000 !important;
+        }
+
+        .sss-items th {
+            background: #d3e7f8 !important;
+            font-weight: bold;
+        }
+
+        .sss-items thead {
+            border-bottom: 1px solid #000;
+        }
+
+        .sss-items .product-name {
+            text-align: left;
+            font-weight: bold;
+        }
+
+        .sss-items .taxable {
+            background: #d3e7f8 !important;
+        }
+
+        .sss-items .summary-label {
+            text-align: right;
+        }
+
+        .sss-words {
+            display: grid;
+            grid-template-columns: 82% 18%;
+            border-top: 1px solid #000;
+            border-bottom: 1px solid #000;
+            font-size: 10px;
+        }
+
+        .sss-words > div {
+            padding: 7px;
+        }
+
+        .sss-words > div:last-child {
+            border-left: 1px solid #000;
+            text-align: right;
+        }
+
+        .sss-footer {
+            display: grid;
+            grid-template-columns: 54% 46%;
+            min-height: 140px;
+        }
+
+        .sss-bank {
+            padding: 10px 14px;
+            border-right: 1px solid #000;
+        }
+
+        .sss-bank h3 {
+            font-size: 11px;
+            color: #1266b2 !important;
+            margin-bottom: 6px;
+        }
+
+        .sss-bank > div {
+            display: flex;
+            justify-content: space-between;
+            gap: 5px;
+            margin: 6px 0;
+        }
+
+        .sss-signature {
+            text-align: center;
+            padding: 8px;
+        }
+
+        .sss-signature h3 {
+            font-size: 13px;
+        }
+
+        .sss-signature img {
+            width: 100px;
+            height: 70px;
+            object-fit: contain;
+        }
+
+        .sss-terms {
+            border-top: 1px solid #000;
+            font-size: 9px;
+            padding: 6px;
+        }
+
+        .sss-thankyou {
+            text-align: center;
+            font-style: italic;
+            font-size: 9px;
+            padding: 8px;
+        }
+    `;
+
+    document.head.appendChild(style);
+
+    const summaryRow = (label, value) => `
+        <tr>
+            <td></td>
+            <td class="summary-label">${label}</td>
+            <td></td><td></td><td></td><td></td>
+            <td class="taxable"></td>
+            <td></td><td></td><td></td><td></td>
+            <td><b>₹ ${money(value)}</b></td>
+        </tr>
+    `;
+
+    const page = document.createElement('div');
+
+    page.className = 'sss-invoice';
+
+    page.innerHTML = `
+
+        <div class="sss-heading">
+
+            <div style="font-style:italic;font-size:9px">
+                Thank-you for doing business with us
+            </div>
+
+            <div class="sss-original">
+                Original For Recipient
+            </div>
+
+            <h1>TAX INVOICE</h1>
+
+        </div>
+
+        <div class="sss-document">
+
+            <div class="sss-top">
+
+                <div class="sss-seller">
+
+                    <img class="sss-logo"
+                         src="${esc(logo)}"
+                         alt="Company Logo">
+
+                    <div class="sss-seller-info">
+
+                        <h2>${esc(seller.companyName)}</h2>
+
+                        <p>${esc(seller.address)}</p>
+
+                        <p>${esc(seller.email)}</p>
+
+                        <p>
+                            GSTIN :
+                            <b>${esc(seller.gstin)}</b>
+
+                            <span class="sss-state">
+                                State Code :
+                                ${esc(seller.stateCode)}
+                            </span>
+                        </p>
+
+                        <p>PAN : <b>${esc(seller.pan)}</b></p>
+
+                        <p>
+                            Mobile Number :
+                            ${esc(seller.phone)}
+                        </p>
+
+                    </div>
+                </div>
+
+                <div class="sss-meta">
+
+                    <div>
+                        Invoice Number
+                        <strong>${esc(inv.invoiceNumber)}</strong>
+                    </div>
+
+                    <div>
+                        Invoice Date
+                        <strong>${esc(invoiceDate)}</strong>
+                    </div>
+
+                    <div>
+                        Reverse Charge
+                        <strong>${esc(inv.reverseCharge || 'NO')}</strong>
+                    </div>
+
+                    <div>
+                        Vehicle Number
+                        <strong>${esc(inv.vehicleNumber || '-')}</strong>
+                    </div>
+
+                    <div>
+                        Transportation Mode
+                        <strong>${esc(inv.transportMode || '-')}</strong>
+                    </div>
+
+                    <div>
+                        Sales Person
+                        <strong>${esc(inv.salesPerson || '-')}</strong>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="sss-parties">
+
+                <div>
+                    <div class="sss-party-title">
+                        Details of Receiver | Billed to
+                    </div>
+
+                    <div class="sss-party-body">
+
+                        <p>Name: <b>${esc(inv.customerName)}</b></p>
+
+                        <p>Address: ${esc(inv.customerAddress)}</p>
+
+                        <p>Mobile: ${esc(inv.customerPhone)}</p>
+
+                        <p>
+                            GSTIN: ${esc(inv.customerGstin || 'URP')}
+
+                            <span class="sss-state">
+                                State Code : ${esc(inv.stateCode)}
+                            </span>
+                        </p>
+
+                        <p>State: ${esc(buyerState)}</p>
+
+                    </div>
+                </div>
+
+                <div>
+                    <div class="sss-party-title">
+                        Details of Consignee | Shipped to
+                    </div>
+
+                    <div class="sss-party-body">
+
+                        <p>
+                            Name:
+                            <b>${esc(inv.consigneeName ||
+                                inv.customerName)}</b>
+                        </p>
+
+                        <p>
+                            Address:
+                            ${esc(inv.shippingAddress ||
+                                inv.consigneeAddress ||
+                                inv.customerAddress)}
+                        </p>
+
+                        <p>
+                            State:
+                            ${esc(inv.consigneeState || buyerState)}
+                        </p>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <table class="sss-items">
+
+                <colgroup>
+                    <col style="width:5%">
+                    <col style="width:34%">
+                    <col style="width:8%">
+                    <col style="width:4%">
+                    <col style="width:4%">
+                    <col style="width:5%">
+                    <col style="width:7%">
+                    <col style="width:4.5%">
+                    <col style="width:7%">
+                    <col style="width:4.5%">
+                    <col style="width:7%">
+                    <col style="width:10%">
+                </colgroup>
+
+                <thead>
+
+                    <tr>
+                        <th rowspan="2">Sr.<br>No.</th>
+                        <th rowspan="2">Name of Product</th>
+                        <th rowspan="2">HSN/SAC</th>
+                        <th rowspan="2">QTY</th>
+                        <th rowspan="2">Unit</th>
+                        <th rowspan="2">Rate</th>
+                        <th rowspan="2">Taxable Value</th>
+
+                        <th colspan="2">
+                            ${intraState ? 'CGST' : 'IGST'}
+                        </th>
+
+                        <th colspan="2">
+                            ${intraState ? 'SGST' : '-'}
+                        </th>
+
+                        <th rowspan="2">Total</th>
+                    </tr>
+
+                    <tr>
+                        <th>Rate</th>
+                        <th>Amount</th>
+                        <th>Rate</th>
+                        <th>Amount</th>
+                    </tr>
+
+                </thead>
+
+                <tbody>
+
+                    ${itemRows}
+
+                    <tr style="height:${emptyHeight}px;
+                               border-top:1px solid #000">
+
+                        ${Array.from(
+                            {length: 12},
+                            (_, i) => `
+                                <td class="${i === 6
+                                    ? 'taxable' : ''}"></td>
+                            `
+                        ).join('')}
+
+                    </tr>
+
+                    ${summaryRow(
+                        'Taxable Amount',
+                        inv.taxableSubtotal
+                    )}
+
+                    ${summaryRow(
+                        'TOTAL',
+                        inv.grandTotal
+                    )}
+
+                    ${summaryRow(
+                        'Balance Due',
+                        inv.dueAmount ?? inv.grandTotal
+                    )}
+
+                </tbody>
+
+            </table>
+
+            <div class="sss-words">
+
+                <div>
+                    <b>Total Amount in words :-</b>
+
+                    ${esc(inv.amountInWords ||
+                        (typeof numberToWordsINR === 'function'
+                            ? numberToWordsINR(inv.grandTotal)
+                            : ''))}
+                </div>
+
+                <div>
+                    <b>Total ₹ ${money(inv.grandTotal)}</b>
+                </div>
+
+            </div>
+
+            <div class="sss-footer">
+
+                <div class="sss-bank">
+
+                    <h3>Bank and Payment Details</h3>
+
+                    <div>
+                        <span>Account Name</span>
+                        <b>${esc(seller.accountName ||
+                            seller.companyName)}</b>
+                    </div>
+
+                    <div>
+                        <span>Account No.</span>
+                        <b>${esc(seller.accountNumber)}</b>
+                    </div>
+
+                    <div>
+                        <span>IFSC Code</span>
+                        <b>${esc(seller.ifsc)}</b>
+                    </div>
+
+                    <div>
+                        <span>Bank Name</span>
+                        <b>${esc(seller.bankName)}</b>
+                    </div>
+
+                    <div>
+                        <span>Branch Name</span>
+                        <b>${esc(seller.branch)}</b>
+                    </div>
+
+                </div>
+
+                <div class="sss-signature">
+
+                    <p>
+                        Certified that the particulars
+                        given above are true and correct
+                    </p>
+
+                    <h3>For, ${esc(seller.companyName)}</h3>
+
+                    ${seller.signatureData ? `
+                        <img src="${esc(seller.signatureData)}">
+                    ` : `
+                        <div style="height:70px"></div>
+                    `}
+
+                    <p>Authorised Signatory</p>
+
+                </div>
+
+            </div>
+
+            <div class="sss-terms">
+
+                <b>Terms And Conditions</b>
+
+                <p>
+                    ${esc(inv.terms || '')
+                        .replace(/\\n|\n/g, ' ')}
+                </p>
+
+            </div>
+
+        </div>
+
+        <div class="sss-thankyou">
+            Thank you for your business
+        </div>
+    `;
+
+    const container = document.createElement('div');
+
+    container.style.cssText = `
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 744px;
+        background: #ffffff;
+        overflow: visible;
+        pointer-events: none;
+        z-index: -10000;
+    `;
+
+    container.appendChild(page);
+    document.body.appendChild(container);
+
+    try {
+
+        await document.fonts.ready;
+
+        await Promise.all(
+            Array.from(page.querySelectorAll('img'))
+                .map(img => img.decode().catch(() => {}))
+        );
+
+        const options = {
+
+            margin: [3, 6, 3, 6],
+
+            filename:
+                inv.invoiceNumber.replace(/[\\/]/g, '-') + '.pdf',
+
+            image: {
+                type: 'jpeg',
+                quality: 1
+            },
+
+            html2canvas: {
+
+                scale: 3,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+
+                windowWidth: Math.max(
+                    window.innerWidth, 800
+                ),
+
+                windowHeight: Math.max(
+                    window.innerHeight, 1200
+                ),
+
+                scrollX: 0,
+                scrollY: 0,
+
+                onclone: function (doc) {
+
+                    doc.documentElement.style.setProperty(
+                        'overflow', 'visible', 'important'
+                    );
+
+                    doc.body.style.setProperty(
+                        'overflow', 'visible', 'important'
+                    );
+
+                    const capture = doc.querySelector(
+                        '.html2pdf__container'
+                    );
+
+                    if (capture) {
+
+                        capture.style.left = '0px';
+                        capture.style.right = 'auto';
+                        capture.style.top = '0px';
+                        capture.style.margin = '0px';
+                        capture.style.overflow = 'visible';
+
+                    }
+                }
+            },
+
+            jsPDF: {
+                unit: 'mm',
+                format: 'a4',
+                orientation: 'portrait',
+                compress: true
+            },
+
+            pagebreak: {
+                mode: ['css'],
+                avoid: ['tr', '.sss-footer']
+            }
+        };
+
+        let worker = window.html2pdf()
+            .set(options)
+            .from(page)
+            .toContainer();
+
+        const captureContainer =
+            await worker.get('container');
+
+        Object.assign(captureContainer.style, {
+            left: '0px',
+            right: 'auto',
+            top: '0px',
+            margin: '0px',
+            overflow: 'visible'
+        });
+
+        await worker.toCanvas().toPdf().save();
+
+        triggerToast(
+            'Invoice PDF downloaded successfully'
+        );
+
+    } catch (error) {
+
+        console.error('Invoice PDF Error:', error);
+
+        triggerToast(
+            'PDF Error: ' + error.message
+        );
+
+    } finally {
+
+        container.remove();
+        style.remove();
+
+    }
 }
 
 // Copy full invoice bill image to clipboard for instant Ctrl+V into WhatsApp Web
@@ -8562,58 +9401,125 @@ function saveCompanyDetails(event) {
 }
 
 function renderCompanySupplierDetails() {
-    const seller = window.gstStore.seller;
 
-    const gstDetails =
-        `GSTIN: ${seller.gstin || 'Unregistered'} | ` +
-        `State: ${seller.state} (${seller.stateCode})`;
+    const seller = window.gstStore.seller || {};
 
-    // Invoice
-    setCompanyText(
-        'create-supplier-name',
-        seller.companyName
-    );
+    const address = seller.address || '';
 
-    setCompanyText(
-        'create-supplier-address',
-        seller.address
-    );
+    const parts = address.split(',')
+        .map(part => part.trim())
+        .filter(Boolean);
 
-    setCompanyText(
-        'create-supplier-gstin',
-        gstDetails
-    );
+    const pincode = seller.pincode ||
+        address.match(/\b\d{6}\b\s*$/)?.[0].trim() ||
+        '';
 
-    // Quotation
-    setCompanyText(
-        'create-quote-supplier-name',
-        seller.companyName
-    );
+    if (
+        pincode &&
+        parts[parts.length - 1] === pincode
+    ) {
+        parts.pop();
+    }
 
-    setCompanyText(
-        'create-quote-supplier-address',
-        seller.address
-    );
+    if (
+        seller.state &&
+        parts[parts.length - 1] === seller.state
+    ) {
+        parts.pop();
+    }
 
-    setCompanyText(
-        'create-quote-supplier-gstin',
-        gstDetails
-    );
+    const city = seller.city ||
+        (parts.length >= 2
+            ? parts[parts.length - 1]
+            : '');
 
-    // Top header
-    setCompanyText(
-        'active-company-name',
-        seller.tradeName || seller.companyName
-    );
+    if (
+        city &&
+        parts[parts.length - 1] === city
+    ) {
+        parts.pop();
+    }
 
-    setCompanyText(
-        'active-company-gstin',
-        seller.gstin
-    );
+    const streetAddress = city
+        ? parts.join(', ')
+        : address;
+
+    const fields = {
+
+        'create-supplier-name':
+            seller.companyName,
+
+        'create-supplier-email':
+            seller.email,
+
+        'create-supplier-address':
+            streetAddress,
+
+        'create-supplier-city':
+            city,
+
+        'create-supplier-state':
+            seller.state,
+
+        'create-supplier-pincode':
+            pincode,
+
+        'create-supplier-gstin':
+            seller.gstin,
+
+        'create-supplier-pan':
+            seller.pan ||
+            seller.gstin?.substring(2, 12),
+
+        'create-supplier-phone':
+            seller.phone,
+
+        'create-quote-supplier-name':
+            seller.companyName,
+
+        'create-quote-supplier-address':
+            seller.address,
+
+        'create-quote-supplier-gstin':
+            `GSTIN: ${seller.gstin || '-'} | State: ${seller.state || '-'}`,
+
+        'active-company-name':
+            seller.tradeName || seller.companyName,
+
+        'active-company-gstin':
+            seller.gstin
+
+    };
+
+    Object.entries(fields).forEach(([id, value]) => {
+
+        const element = document.getElementById(id);
+
+        if (element) {
+            element.textContent = value || '-';
+        }
+
+    });
+
     if (typeof renderCompanyLogo === 'function') {
-    renderCompanyLogo();
+        renderCompanyLogo();
+    }
+
+    const logo = document.getElementById(
+        'create-supplier-logo'
+    );
+
+    if (logo) {
+
+        logo.src =
+            seller.logo ||
+            seller.logoUrl ||
+            seller.logoData ||
+            'assets/sasmith-logo.jpg';
+
+    }
 }
-}
+
 function openSellerBankAccount() {
 
     const seller = window.gstStore.seller;
@@ -8656,4 +9562,1521 @@ function openSellerBankAccount() {
         seller.branch || '';
 
     handleAccountTypeChange('BANK');
+}
+function renderCommonInvoicePreview(inv) {
+
+    const template = window.GSTInvoicePDF;
+
+    if (!template || !inv) {
+        return;
+    }
+
+    const oldCard = document.getElementById(
+        'invoice-detail-card'
+    );
+
+    if (!oldCard) return;
+
+    let preview = document.getElementById(
+        'common-invoice-preview'
+    );
+
+    if (!preview) {
+
+        preview = document.createElement('div');
+
+        preview.id = 'common-invoice-preview';
+
+        oldCard.parentNode.insertBefore(
+            preview,
+            oldCard
+        );
+
+    }
+
+    // Keep old invoice elements for compatibility.
+    oldCard.style.display = 'none';
+
+    preview.innerHTML = '';
+
+    preview.style.cssText = `
+        width: 100%;
+        overflow-x: auto;
+        background: #e9e7e2;
+        padding: 24px 0;
+    `;
+
+    if (!document.getElementById('common-invoice-css')) {
+
+        const style = template.addStyle();
+
+        style.id = 'common-invoice-css';
+
+    }
+
+    const seller = window.gstStore.seller;
+
+    const items = inv.items || [];
+
+    const pages = [];
+
+    for (let i = 0; i < items.length; i += 10) {
+
+        pages.push(items.slice(i, i + 10));
+
+    }
+
+    if (!pages.length) pages.push([]);
+
+    let offset = 0;
+
+    pages.forEach((pageItems, index) => {
+
+        const invoicePage = template.createPage(
+            inv,
+            seller,
+            pageItems,
+            offset,
+            index === pages.length - 1,
+            index + 1,
+            pages.length
+        );
+
+        invoicePage.style.margin = '0 auto 24px';
+
+        preview.appendChild(invoicePage);
+
+        template.fit(invoicePage);
+
+        offset += pageItems.length;
+
+    });
+}
+async function downloadInvoiceImage(format = 'png') {
+
+    const inv = window.gstStore.getInvoiceById(
+        window.gstStore.activeInvoiceId
+    );
+
+    if (!inv) return;
+
+    const template = window.GSTInvoicePDF;
+
+    if (!template || !window.html2pdf) {
+        triggerToast('Invoice library not loaded');
+        return;
+    }
+
+    const seller = window.gstStore.seller;
+
+    const items = inv.items || [];
+
+    const groups = [];
+
+    for (let i = 0; i < items.length; i += 10) {
+        groups.push(items.slice(i, i + 10));
+    }
+
+    if (!groups.length) groups.push([]);
+
+    const style = template.addStyle();
+
+    const container = document.createElement('div');
+
+    container.style.cssText = `
+        position:fixed;
+        left:0;
+        top:0;
+        width:744px;
+        z-index:-10000;
+        background:white;
+        overflow:visible;
+    `;
+
+    document.body.appendChild(container);
+
+    let offset = 0;
+
+    try {
+
+        for (let i = 0; i < groups.length; i++) {
+
+            const page = template.createPage(
+                inv,
+                seller,
+                groups[i],
+                offset,
+                i === groups.length - 1,
+                i + 1,
+                groups.length
+            );
+
+            container.replaceChildren(page);
+
+            await document.fonts.ready;
+
+            await Promise.all(
+                Array.from(page.querySelectorAll('img'))
+                    .map(img => img.decode().catch(() => {}))
+            );
+
+            template.fit(page);
+
+            let worker = window.html2pdf()
+                .set({
+                    margin: [0, 6.5, 0, 6.5],
+                    html2canvas: {
+                        scale: 3,
+                        useCORS: true,
+                        backgroundColor: '#ffffff',
+                        windowWidth: Math.max(
+                            window.innerWidth, 800
+                        ),
+                        scrollX: 0,
+                        scrollY: 0
+                    },
+                    jsPDF: {
+                        unit: 'mm',
+                        format: 'a4',
+                        orientation: 'portrait'
+                    },
+                    pagebreak: {
+                        mode: []
+                    }
+                })
+                .from(page)
+                .toContainer();
+
+            const capture =
+                await worker.get('container');
+
+            Object.assign(capture.style, {
+                left: '0px',
+                right: 'auto',
+                top: '0px',
+                margin: '0px'
+            });
+
+            const canvas = await worker
+                .toCanvas()
+                .get('canvas');
+
+            const link = document.createElement('a');
+
+            const filename = inv.invoiceNumber
+                .replace(/[\\/]/g, '-');
+
+            const extension = format === 'jpg'
+                ? 'jpg' : 'png';
+
+            link.download = filename +
+                (groups.length > 1
+                    ? '-page-' + (i + 1)
+                    : '') +
+                '.' + extension;
+
+            link.href = canvas.toDataURL(
+                format === 'jpg'
+                    ? 'image/jpeg'
+                    : 'image/png',
+                1
+            );
+
+            link.click();
+
+            offset += groups[i].length;
+        }
+
+        triggerToast('Invoice image downloaded');
+
+    } catch (error) {
+
+        console.error(error);
+
+        triggerToast('Image download failed');
+
+    } finally {
+
+        container.remove();
+        style.remove();
+
+    }
+}
+// ===========================================
+// ADDITIONAL INVOICE DETAILS
+// ===========================================
+
+let invoiceSignatureData = '';
+
+function renderAdditionalInvoiceDetails() {
+
+    const root = document.getElementById(
+        'invoice-additional-details'
+    );
+
+    if (!root) return;
+
+    invoiceSignatureData = '';
+
+    const fieldClass = `
+        w-full px-3 py-2 rounded-lg
+        bg-surface-container-low
+        border border-outline-variant/30
+        text-sm outline-none
+    `;
+
+    const buttonClass = `
+        px-3 py-2 rounded-lg
+        border border-outline-variant/30
+        text-xs font-semibold
+        bg-surface-container-lowest
+    `;
+
+    const field = (id, label, type = 'text') => `
+        <div>
+            <label class="block text-xs font-semibold mb-2">
+                ${label}
+            </label>
+
+            <input
+                id="${id}"
+                type="${type}"
+                placeholder="${label}"
+                class="${fieldClass}"
+            >
+        </div>
+    `;
+
+    const section = (title, icon, content) => `
+        <details open
+            class="bg-surface-container-lowest
+                   rounded-xl border
+                   border-outline-variant/30
+                   overflow-hidden">
+
+            <summary class="px-4 py-3
+                            bg-surface-container-low
+                            font-bold text-sm
+                            cursor-pointer">
+
+                <span class="material-symbols-outlined
+                             align-middle mr-2">
+                    ${icon}
+                </span>
+
+                ${title}
+            </summary>
+
+            <div class="p-4 space-y-4">
+                ${content}
+            </div>
+
+        </details>
+    `;
+
+    root.className = 'space-y-4';
+
+    root.innerHTML = `
+
+        <div class="grid grid-cols-1">
+
+            ${section(
+                'TRANSPORTATION DETAILS',
+                'local_shipping',
+                `
+                <div>
+                    <label class="block text-xs font-semibold mb-2">
+                        Transportation Mode
+                    </label>
+
+                    <div class="flex flex-wrap gap-2">
+
+                        ${[
+                            'Road',
+                            'Rail',
+                            'Air',
+                            'Ship/Road Cum Ship',
+                            'Not Applicable'
+                        ].map(mode => `
+                            <label class="cursor-pointer">
+
+                                <input
+                                    type="radio"
+                                    name="invoice-transport-mode"
+                                    value="${mode}"
+                                    class="peer sr-only"
+                                    ${mode === 'Road'
+                                        ? 'checked' : ''}
+                                >
+
+                                <span class="inline-block
+                                    px-3 py-2 rounded-full
+                                    border border-outline-variant/30
+                                    text-xs
+                                    peer-checked:bg-[#C6A45C]
+                                    peer-checked:text-black">
+
+                                    ${mode}
+
+                                </span>
+
+                            </label>
+                        `).join('')}
+
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1
+                            sm:grid-cols-2 gap-4">
+
+                    ${field('inv-lr-number', 'LR Number')}
+
+                    ${field('inv-lr-date', 'LR Date', 'date')}
+
+                    ${field(
+                        'create-inv-vehicle-number',
+                        'Vehicle Number'
+                    )}
+
+                    ${field('inv-distance',
+                        'Approximate Distance (km)', 'number')}
+
+                </div>
+
+                <div class="border-t pt-4">
+
+                    <h3 class="font-semibold text-sm mb-3">
+                        Transporter Details
+                    </h3>
+
+                    <div class="grid grid-cols-1
+                                sm:grid-cols-2 gap-4">
+
+                        ${field(
+                            'inv-transporter-name',
+                            'Transporter Name'
+                        )}
+
+                        ${field(
+                            'inv-transporter-id',
+                            'Transporter ID / GSTIN'
+                        )}
+
+                    </div>
+                </div>
+
+                <div class="border-t pt-4">
+
+                    <div class="grid grid-cols-1
+                                sm:grid-cols-2 gap-4">
+
+                        <div>
+
+                            <label class="block text-xs font-semibold mb-2">
+                                Place of Supply
+                            </label>
+
+                            <select id="inv-place-of-supply"
+                                    class="${fieldClass}"
+                                    onchange="refreshInvoiceSupply()">
+
+                                <option value="">
+                                    Use Customer's State
+                                </option>
+
+                            </select>
+
+                        </div>
+
+                        ${field(
+                            'inv-supply-date',
+                            'Date of Supply',
+                            'date'
+                        )}
+
+                    </div>
+
+                    <label class="block text-xs font-semibold mt-4 mb-2">
+                        Supply Type
+                    </label>
+
+                    <div class="flex flex-wrap gap-2">
+
+                        ${[
+                            'B2B', 'SEZWP', 'SEZWOP',
+                            'EXPWP', 'EXPWOP', 'DEXP'
+                        ].map(type => `
+                            <label class="cursor-pointer">
+
+                                <input
+                                    type="radio"
+                                    name="invoice-supply-type"
+                                    value="${type}"
+                                    class="peer sr-only"
+                                >
+
+                                <span class="inline-block
+                                    px-3 py-2 rounded-full
+                                    border border-outline-variant/30
+                                    text-xs
+                                    peer-checked:bg-[#C6A45C]
+                                    peer-checked:text-black">
+
+                                    ${type}
+
+                                </span>
+                            </label>
+                        `).join('')}
+
+                    </div>
+
+                </div>
+                `
+            )}
+
+            ${section(
+                'OTHER DETAILS',
+                'dashboard',
+                `
+                <div class="grid grid-cols-1
+                            sm:grid-cols-2 gap-4">
+
+                    ${field('inv-po-number', 'PO Number')}
+
+                    ${field('inv-po-date', 'PO Date', 'date')}
+
+                    ${field(
+                        'inv-challan-number',
+                        'Challan Number'
+                    )}
+
+                    ${field(
+                        'inv-ewaybill-number',
+                        'E-Waybill Number'
+                    )}
+
+                    ${field(
+                        'create-inv-sales-person',
+                        'Sales Person'
+                    )}
+
+                    ${field(
+                        'inv-extra-due-date',
+                        'Due Date',
+                        'date'
+                    )}
+
+                </div>
+
+                <label class="flex items-center gap-2">
+
+                    <input type="checkbox"
+                           id="inv-reverse-charge">
+
+                    Reverse Charge Applicable?
+
+                </label>
+
+                <div id="invoice-custom-fields"
+                     class="space-y-2">
+                </div>
+
+                <button type="button"
+                        onclick="addInvoiceCustomField()"
+                        class="${buttonClass}">
+
+                    + Add Custom Field
+
+                </button>
+                `
+            )}
+
+        </div>
+
+        ${section(
+            'BANK / PAYMENT DETAILS (OPTIONAL)',
+            'account_balance',
+            `
+            <div class="flex flex-wrap gap-2">
+
+                <select id="invoice-bank-select"
+                        onchange="selectInvoiceBank()"
+                        class="${fieldClass}">
+
+                    <option value="seller">Company Default Bank</option>
+                    <option value="">No Bank Details</option>
+
+                </select>
+
+                <button type="button"
+                        onclick="clearInvoiceBank()"
+                        class="${buttonClass}">
+                    Remove
+                </button>
+
+                <button type="button"
+                        onclick="newInvoiceBank()"
+                        class="${buttonClass}">
+                    + Add New Bank Details
+                </button>
+
+            </div>
+
+            <div class="grid grid-cols-1
+                        sm:grid-cols-2 lg:grid-cols-3 gap-4">
+
+                ${field('inv-bank-name', 'Bank Name')}
+
+                ${field('inv-bank-holder', 'Account Holder')}
+
+                ${field('inv-bank-number', 'Account Number')}
+
+                ${field('inv-bank-ifsc', 'IFSC Code')}
+
+                ${field('inv-bank-branch', 'Branch Name')}
+
+            </div>
+            `
+        )}
+
+        ${section(
+            'TERMS AND CONDITIONS',
+            'assignment',
+            `
+            <div class="flex flex-wrap gap-2">
+
+                <button type="button"
+                    onclick="document.getElementById(
+                        'inv-extra-terms').value = ''"
+                    class="${buttonClass}">
+
+                    Remove
+
+                </button>
+
+                <button type="button"
+                    onclick="document.getElementById(
+                        'inv-extra-terms').value =
+                        getGSTPreferences().invoiceTerms || ''"
+                    class="${buttonClass}">
+
+                    Select Default Terms
+
+                </button>
+
+                <button type="button"
+                    onclick="document.getElementById(
+                        'inv-extra-terms').focus()"
+                    class="${buttonClass}">
+
+                    + Add / Edit Terms
+
+                </button>
+
+            </div>
+
+            <textarea
+                id="inv-extra-terms"
+                rows="3"
+                class="${fieldClass}"
+                placeholder="Enter terms and conditions">
+            </textarea>
+            `
+        )}
+
+        ${section(
+            'NOTES',
+            'edit_note',
+            `
+            <button type="button"
+                onclick="document.getElementById(
+                    'inv-notes').focus()"
+                class="${buttonClass}">
+
+                + Add New Note
+
+            </button>
+
+            <textarea
+                id="inv-notes"
+                rows="3"
+                placeholder="Enter invoice notes"
+                class="${fieldClass}">
+            </textarea>
+            `
+        )}
+
+        ${section(
+            'SIGNATURE AND STAMP',
+            'draw',
+            `
+            <label class="flex items-center gap-2">
+
+                <input type="checkbox"
+                       id="inv-signature-enabled"
+                       onchange="document.getElementById(
+                         'invoice-signature-area').hidden =
+                         !this.checked">
+
+                Enable Signature
+
+            </label>
+
+            <div id="invoice-signature-area"
+                 class="text-center space-y-3" hidden>
+
+                <p class="text-xs">
+                    Certified that the particulars given
+                    above are true and correct.
+                </p>
+
+                <div class="font-bold">
+                    For, <span id="inv-sign-company"></span>
+                </div>
+
+                <div class="mx-auto max-w-sm p-6
+                            border border-dashed rounded-xl">
+
+                    <img id="inv-signature-preview"
+                         class="mx-auto max-h-24
+                                object-contain"
+                         hidden>
+
+                    <input
+                        type="file"
+                        id="inv-signature-file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onchange="loadInvoiceSignature(this)"
+                        class="text-xs w-full mt-3">
+
+                    <button type="button"
+                            onclick="clearInvoiceSignature()"
+                            class="${buttonClass} mt-3">
+
+                        Clear Signature
+
+                    </button>
+
+                </div>
+
+                <p class="text-sm">
+                    Authorised Signatory
+                </p>
+
+            </div>
+            `
+        )}
+    `;
+
+    populateInvoiceExtraOptions();
+
+    const terms = document.getElementById(
+        'create-inv-terms'
+    );
+
+    const dueDate = document.getElementById(
+        'create-inv-due-date'
+    );
+
+    document.getElementById(
+        'inv-extra-terms'
+    ).value = terms?.value || '';
+
+    document.getElementById(
+        'inv-extra-due-date'
+    ).value = dueDate?.value || '';
+
+    document.getElementById(
+        'inv-sign-company'
+    ).textContent =
+        window.gstStore.seller.companyName || '';
+
+    if (terms) {
+        terms.parentElement.style.display = 'none';
+    }
+
+    if (dueDate) {
+        const card = dueDate.closest(
+            '.bg-surface-container-low'
+        );
+
+        if (card) card.style.display = 'none';
+    }
+
+    selectInvoiceBank();
+}
+function populateInvoiceExtraOptions() {
+
+    const states = document.getElementById(
+        'inv-place-of-supply'
+    );
+
+    [
+        ['01', 'Jammu and Kashmir'],
+        ['02', 'Himachal Pradesh'],
+        ['03', 'Punjab'],
+        ['04', 'Chandigarh'],
+        ['05', 'Uttarakhand'],
+        ['06', 'Haryana'],
+        ['07', 'Delhi'],
+        ['08', 'Rajasthan'],
+        ['09', 'Uttar Pradesh'],
+        ['10', 'Bihar'],
+        ['11', 'Sikkim'],
+        ['12', 'Arunachal Pradesh'],
+        ['13', 'Nagaland'],
+        ['14', 'Manipur'],
+        ['15', 'Mizoram'],
+        ['16', 'Tripura'],
+        ['17', 'Meghalaya'],
+        ['18', 'Assam'],
+        ['19', 'West Bengal'],
+        ['20', 'Jharkhand'],
+        ['21', 'Odisha'],
+        ['22', 'Chhattisgarh'],
+        ['23', 'Madhya Pradesh'],
+        ['24', 'Gujarat'],
+        ['26', 'Dadra and Nagar Haveli and Daman and Diu'],
+        ['27', 'Maharashtra'],
+        ['29', 'Karnataka'],
+        ['30', 'Goa'],
+        ['31', 'Lakshadweep'],
+        ['32', 'Kerala'],
+        ['33', 'Tamil Nadu'],
+        ['34', 'Puducherry'],
+        ['35', 'Andaman and Nicobar Islands'],
+        ['36', 'Telangana'],
+        ['37', 'Andhra Pradesh'],
+        ['38', 'Ladakh']
+    ].forEach(([code, name]) => {
+
+        states.add(
+            new Option(
+                code + ' - ' + name,
+                code + ' - ' + name
+            )
+        );
+
+    });
+
+    const select = document.getElementById(
+        'invoice-bank-select'
+    );
+
+    (window.gstStore.bankAccounts || [])
+        .filter(bank => bank.type === 'BANK')
+        .forEach(bank => {
+
+            select.add(
+                new Option(bank.name, bank.id)
+            );
+
+        });
+}
+
+
+function selectInvoiceBank() {
+
+    const store = window.gstStore;
+
+    const id = document.getElementById(
+        'invoice-bank-select'
+    ).value;
+
+    if (!id) {
+        clearInvoiceBank();
+        return;
+    }
+
+    const bank = id === 'seller'
+        ? store.seller
+        : store.bankAccounts.find(b => b.id === id);
+
+    if (!bank) return;
+
+    const fields = {
+        'inv-bank-name': bank.bankName || bank.name,
+        'inv-bank-holder':
+            bank.accountHolder || bank.companyName,
+        'inv-bank-number': bank.accountNumber,
+        'inv-bank-ifsc': bank.ifsc,
+        'inv-bank-branch':
+            bank.branch || bank.branchName
+    };
+
+    Object.entries(fields).forEach(([id, value]) => {
+
+        document.getElementById(id).value = value || '';
+
+    });
+}
+
+
+function clearInvoiceBank() {
+
+    document.getElementById(
+        'invoice-bank-select'
+    ).value = '';
+
+    [
+        'inv-bank-name',
+        'inv-bank-holder',
+        'inv-bank-number',
+        'inv-bank-ifsc',
+        'inv-bank-branch'
+    ].forEach(id => {
+
+        document.getElementById(id).value = '';
+
+    });
+}
+
+
+function newInvoiceBank() {
+
+    clearInvoiceBank();
+
+    document.getElementById(
+        'inv-bank-name'
+    ).focus();
+}
+
+
+function addInvoiceCustomField() {
+
+    const row = document.createElement('div');
+
+    row.className = 'flex gap-2 invoice-custom-row';
+
+    row.innerHTML = `
+
+        <input
+            class="custom-label w-full p-2
+                   border rounded-lg
+                   bg-surface-container-low"
+            placeholder="Field Name">
+
+        <input
+            class="custom-value w-full p-2
+                   border rounded-lg
+                   bg-surface-container-low"
+            placeholder="Field Value">
+
+        <button type="button"
+                onclick="this.parentElement.remove()"
+                class="text-red-600 px-2">
+
+            ×
+
+        </button>
+
+    `;
+
+    document.getElementById(
+        'invoice-custom-fields'
+    ).appendChild(row);
+}
+
+
+function loadInvoiceSignature(input) {
+
+    const file = input.files[0];
+
+    if (!file) return;
+
+    if (!['image/png', 'image/jpeg', 'image/webp']
+        .includes(file.type)) {
+        triggerToast('Select a valid image');
+        input.value = '';
+        return;
+    }
+
+    if (file.size > 400 * 1024) {
+        triggerToast('Use a signature image below 400 KB');
+        input.value = '';
+        return;
+    }
+
+    const reader = new FileReader();
+
+    reader.onload = function (event) {
+
+        invoiceSignatureData = event.target.result;
+
+        const preview = document.getElementById(
+            'inv-signature-preview'
+        );
+
+        preview.src = invoiceSignatureData;
+        preview.hidden = false;
+
+    };
+
+    reader.readAsDataURL(file);
+}
+
+
+function clearInvoiceSignature() {
+
+    invoiceSignatureData = '';
+
+    const preview = document.getElementById(
+        'inv-signature-preview'
+    );
+
+    preview.removeAttribute('src');
+    preview.hidden = true;
+
+    document.getElementById(
+        'inv-signature-file'
+    ).value = '';
+}
+
+
+function getInvoiceSupply(cust) {
+
+    const value = document.getElementById(
+        'inv-place-of-supply'
+    )?.value;
+
+    if (!value) {
+        return {
+            code: cust.stateCode,
+            name: cust.state
+        };
+    }
+
+    const match = value.match(/^(\d+)\s*-\s*(.+)$/);
+
+    return match
+        ? { code: match[1], name: match[2] }
+        : { code: cust.stateCode, name: cust.state };
+}
+
+
+function refreshInvoiceSupply() {
+
+    const customerId = document.getElementById(
+        'create-inv-customer'
+    ).value;
+
+    const cust = window.gstStore.customers.find(
+        c => c.id === customerId
+    );
+
+    if (cust) updateSelectedCustomerDisplay(cust);
+}
+function getAdditionalInvoiceData() {
+
+    const value = id =>
+        document.getElementById(id)?.value.trim() || '';
+
+    return {
+
+        vehicleNumber: value('create-inv-vehicle-number'),
+
+        transportMode: document.querySelector(
+            'input[name="invoice-transport-mode"]:checked'
+        )?.value || '',
+
+        lrNumber: value('inv-lr-number'),
+        lrDate: value('inv-lr-date'),
+        distance: Number(value('inv-distance') || 0),
+
+        transporterName: value('inv-transporter-name'),
+        transporterId: value('inv-transporter-id'),
+
+        supplyDate: value('inv-supply-date'),
+
+        supplyType: document.querySelector(
+            'input[name="invoice-supply-type"]:checked'
+        )?.value || '',
+
+        poNumber: value('inv-po-number'),
+        poDate: value('inv-po-date'),
+
+        challanNumber: value('inv-challan-number'),
+        ewaybillNumber: value('inv-ewaybill-number'),
+
+        salesPerson: value('create-inv-sales-person'),
+
+        dueDate: value('inv-extra-due-date'),
+
+        reverseCharge: document.getElementById(
+            'inv-reverse-charge'
+        )?.checked ? 'Yes' : 'No',
+
+        bankDetails: value('inv-bank-name') ? {
+
+            bankName: value('inv-bank-name'),
+            accountName: value('inv-bank-holder'),
+            accountNumber: value('inv-bank-number'),
+            ifsc: value('inv-bank-ifsc'),
+            branch: value('inv-bank-branch')
+
+        } : null,
+
+        terms: value('inv-extra-terms'),
+
+        notes: value('inv-notes'),
+
+        signatureEnabled: document.getElementById(
+            'inv-signature-enabled'
+        )?.checked || false,
+
+        signatureData: document.getElementById(
+            'inv-signature-enabled'
+        )?.checked ? invoiceSignatureData : '',
+
+        customFields: Array.from(
+            document.querySelectorAll('.invoice-custom-row')
+        ).map(row => ({
+
+            name: row.querySelector(
+                '.custom-label'
+            ).value.trim(),
+
+            value: row.querySelector(
+                '.custom-value'
+            ).value.trim()
+
+        })).filter(field => field.name)
+
+    };
+}
+// ==========================================
+// SAVED INVOICE WORKSPACE
+// ==========================================
+
+function renderSavedInvoiceWorkspace(inv) {
+
+    if (!inv) return;
+
+    const view = document.getElementById(
+        'view-invoice-detail'
+    );
+
+    const invoiceCard = document.getElementById(
+        'invoice-detail-card'
+    );
+
+    if (!view || !invoiceCard) return;
+
+    let workspace = document.getElementById(
+        'saved-invoice-workspace'
+    );
+
+    if (!workspace) {
+
+        workspace = document.createElement('div');
+
+        workspace.id = 'saved-invoice-workspace';
+
+        workspace.className =
+            'saved-invoice-workspace';
+
+        workspace.innerHTML = `
+
+            <div class="saved-invoice-preview">
+
+                <div class="saved-copy-tabs no-print">
+
+                    <button type="button"
+                            class="saved-copy-tab active"
+                            data-copy="Original For Recipient">
+
+                        Original
+
+                    </button>
+
+                    <button type="button"
+                            class="saved-copy-tab"
+                            data-copy="Duplicate For Transporter">
+
+                        Duplicate
+
+                    </button>
+
+                    <button type="button"
+                            class="saved-copy-tab"
+                            data-copy="Triplicate For Supplier">
+
+                        Triplicate
+
+                    </button>
+
+                </div>
+
+                <div id="saved-invoice-paper"
+                     class="saved-invoice-paper">
+
+                </div>
+
+            </div>
+
+            <div id="saved-invoice-actions"
+                 class="saved-invoice-actions no-print">
+
+            </div>
+        `;
+
+        const quickActions = document.getElementById(
+            'quick-actions-bar'
+        );
+
+        if (quickActions &&
+            quickActions.parentElement === view) {
+
+            quickActions.after(workspace);
+
+        } else {
+
+            view.appendChild(workspace);
+
+        }
+    }
+
+    const quickActions = document.getElementById(
+        'quick-actions-bar'
+    );
+
+    if (quickActions) {
+        quickActions.style.display = 'none';
+    }
+
+    const paper = document.getElementById(
+        'saved-invoice-paper'
+    );
+
+    // Move the existing invoice without deleting its IDs.
+
+    paper.appendChild(invoiceCard);
+
+    let selectedInvoice = {
+        ...inv,
+        docCategory: 'Original For Recipient'
+    };
+
+    const commonTemplateAvailable =
+
+        typeof renderCommonInvoicePreview === 'function' &&
+        !!window.GSTInvoicePDF;
+
+    function updatePreview() {
+
+        if (commonTemplateAvailable) {
+
+            renderCommonInvoicePreview(
+                selectedInvoice
+            );
+
+            const preview = document.getElementById(
+                'common-invoice-preview'
+            );
+
+            if (preview) {
+
+                paper.appendChild(preview);
+
+                preview.style.padding = '0';
+
+            }
+
+        } else {
+
+            invoiceCard.style.display = 'flex';
+
+        }
+    }
+
+    workspace.querySelectorAll(
+        '.saved-copy-tab'
+    ).forEach(button => {
+
+        button.disabled =
+            !commonTemplateAvailable &&
+            button.dataset.copy !==
+                'Original For Recipient';
+
+        button.classList.toggle(
+            'active',
+            button.dataset.copy ===
+                selectedInvoice.docCategory
+        );
+
+        button.onclick = function () {
+
+            selectedInvoice = {
+                ...inv,
+                docCategory: this.dataset.copy
+            };
+
+            workspace.querySelectorAll(
+                '.saved-copy-tab'
+            ).forEach(tab => {
+
+                tab.classList.remove('active');
+
+            });
+
+            this.classList.add('active');
+
+            updatePreview();
+
+        };
+    });
+
+    updatePreview();
+
+    const actions = document.getElementById(
+        'saved-invoice-actions'
+    );
+
+    actions.innerHTML = `
+
+        <div class="grid grid-cols-2 gap-2">
+
+            <button id="saved-action-print"
+                    class="saved-action-btn flex-col">
+
+                <span class="material-symbols-outlined">
+                    print
+                </span>
+
+                Print
+
+            </button>
+
+            <button id="saved-action-download"
+                    class="saved-action-btn flex-col">
+
+                <span class="material-symbols-outlined">
+                    download
+                </span>
+
+                Download PDF
+
+            </button>
+
+        </div>
+
+        <button id="saved-action-payment"
+                class="saved-action-btn
+                       saved-action-primary">
+
+            <span class="material-symbols-outlined">
+                currency_rupee
+            </span>
+
+            Record Payment
+
+        </button>
+
+        <button id="saved-action-eway"
+                class="saved-action-btn
+                       saved-action-dark">
+
+            <span class="material-symbols-outlined">
+                local_shipping
+            </span>
+
+            E-Waybill
+
+        </button>
+
+        <button id="saved-action-challan"
+                class="saved-action-btn">
+
+            <span class="material-symbols-outlined">
+                inventory_2
+            </span>
+
+            Delivery Challan
+
+        </button>
+
+        <button id="saved-action-credit"
+                class="saved-action-btn">
+
+            <span class="material-symbols-outlined">
+                receipt_long
+            </span>
+
+            Convert to Credit Note
+
+        </button>
+
+        <button id="saved-action-duplicate"
+                class="saved-action-btn">
+
+            <span class="material-symbols-outlined">
+                content_copy
+            </span>
+
+            Duplicate Invoice
+
+        </button>
+
+        <button id="saved-action-reminder"
+                class="saved-action-btn">
+
+            <span class="material-symbols-outlined">
+                notifications
+            </span>
+
+            Payment Reminder
+
+        </button>
+
+        <button id="saved-action-whatsapp"
+                class="saved-action-btn">
+
+            <span class="material-symbols-outlined">
+                chat
+            </span>
+
+            Share via WhatsApp
+
+        </button>
+
+    `;
+
+    document.getElementById(
+        'saved-action-print'
+    ).onclick = () => window.print();
+
+    document.getElementById(
+        'saved-action-download'
+    ).onclick = async () => {
+
+        try {
+
+            if (commonTemplateAvailable) {
+
+                await window.GSTInvoicePDF.download(
+                    selectedInvoice
+                );
+
+            } else {
+
+                await downloadWhatsAppInvoicePdf(inv);
+
+            }
+
+        } catch (error) {
+
+            console.error(error);
+            triggerToast('Invoice download failed');
+
+        }
+    };
+
+    const payment = document.getElementById(
+        'saved-action-payment'
+    );
+
+    payment.disabled =
+        Number(inv.dueAmount ?? inv.grandTotal) <= 0;
+
+    payment.onclick = () =>
+        openPaymentModal(inv.id);
+
+    document.getElementById(
+        'saved-action-eway'
+    ).onclick = () =>
+        openEWayModal(inv.id);
+
+    document.getElementById(
+        'saved-action-credit'
+    ).onclick = () =>
+        openCreditNoteModal(inv.id);
+
+    document.getElementById(
+        'saved-action-duplicate'
+    ).onclick = () =>
+        duplicateInvoice(inv.id);
+
+    document.getElementById(
+        'saved-action-reminder'
+    ).onclick = () =>
+        openWhatsAppModal(inv.id);
+
+    document.getElementById(
+        'saved-action-whatsapp'
+    ).onclick = () =>
+        openWhatsAppModal(inv.id);
+
+    document.getElementById(
+        'saved-action-challan'
+    ).onclick = () => {
+
+        navigateTo('create-delivery-challan', {
+
+            buyer: {
+                id: inv.customerId
+            },
+
+            transportMode:
+                inv.transportMode || 'Road',
+
+            items: (inv.items || []).map(item => ({
+
+                name: item.name,
+                hsn: item.hsn,
+                qty: item.quantity,
+                unit: item.unit,
+                price: item.rate,
+                taxType: item.taxType || 'Exclusive',
+                discount: item.discountPercent || 0,
+                taxableValue: item.taxableAmount,
+                gstRate: item.gstRate || 0,
+                totalAmt: item.total
+
+            }))
+
+        });
+
+    };
+}
+function addExportCustomField() {
+
+    const container = document.getElementById(
+        'export-custom-fields'
+    );
+
+    const row = document.createElement('div');
+
+    row.className =
+        'grid grid-cols-1 md:grid-cols-2 gap-3';
+
+    row.innerHTML = `
+        <input type="text"
+            placeholder="Field Name"
+            class="export-field-name w-full p-3
+                   rounded-lg border
+                   border-outline-variant/40
+                   bg-surface-container-low">
+
+        <input type="text"
+            placeholder="Field Value"
+            class="export-field-value w-full p-3
+                   rounded-lg border
+                   border-outline-variant/40
+                   bg-surface-container-low">
+    `;
+
+    container.appendChild(row);
+}
+function openExportInvoice() {
+
+    navigateTo('create');
+
+    const radio = document.querySelector(
+        'input[name="create-doc-type"][value="export-invoice"]'
+    );
+
+    if (radio) {
+        radio.checked = true;
+        handleDocTypeChange('export-invoice');
+    }
 }
