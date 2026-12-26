@@ -312,6 +312,29 @@
       #payment-record-modal #record-payment-submit { padding: 12px 16px; }
   }
   </style>
+  <style>
+html.gst-auth-loading #app-sidebar,
+html.gst-auth-loading #main-workspace {
+    visibility: hidden !important;
+}
+
+html.gst-auth-loading body::before {
+    content: "Loading GST Billing...";
+    position: fixed;
+    inset: 0;
+    background: #f8f7f2;
+    color: #222;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    font-weight: 600;
+    z-index: 999999;
+}
+</style>
+
+<script>
+document.documentElement.classList.add('gst-auth-loading');
+</script>
   </head>
 
   <body class="bg-surface font-body-md text-on-surface selection:bg-secondary-fixed min-h-screen w-full max-w-full">
@@ -1091,12 +1114,10 @@
               <div id="batch-actions-tools" class="flex items-center gap-space-sm text-body-sm font-body-sm opacity-50 pointer-events-none transition-opacity">
                 <button onclick="batchMarkAsPaid()" class="flex items-center gap-1 text-emerald-700 font-label-sm text-label-sm cursor-pointer hover:underline font-bold">
                   <span class="material-symbols-outlined text-[16px]">check_circle</span> Mark Paid
-                </button>
-                <span>?</span>
+                </button><span class="text-outline">&middot;</span>
                 <button onclick="triggerToast('Batch WhatsApp sender opened for selected invoices')" class="flex items-center gap-1 text-on-surface font-label-sm text-label-sm cursor-pointer hover:underline">
                   <span class="material-symbols-outlined text-[16px]">chat</span> WhatsApp
                 </button>
-                <span>?</span>
                 <button onclick="batchDelete()" class="flex items-center gap-1 text-error font-label-sm text-label-sm cursor-pointer hover:underline font-bold">
                   <span class="material-symbols-outlined text-[16px]">delete</span> Delete
                 </button>
@@ -1198,7 +1219,7 @@
                     <label class="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant block mb-1">Invoice Prefix</label>
                     <select id="create-inv-prefix" onchange="handlePrefixChange(this.value)" class="w-full h-9 px-2.5 bg-surface-container-low text-on-surface text-xs font-semibold rounded-lg border border-outline-variant/30 focus:border-primary outline-none cursor-pointer">
                       <option value="">No Prefix</option>
-                      <option value="SSS/INV/26-27/" selected>SSS/INV/26-27/</option>
+                      <option value="SSS/26-27/" selected>SSS/26-27/</option>
                       <option value="GST/26-27/">GST/26-27/</option>
                       <option value="EXP/26/">EXP/26/</option>
                       <option value="BOS/26/">BOS/26/</option>
@@ -7331,7 +7352,7 @@
   <script src="js/store.js?v=2.6"></script>
   <script src="js/export.js?v=2.6"></script>
   <script src="js/ai-assistant.js?v=2.6"></script>
-  <script src="js/app.js?v=3.8"></script>
+  <script src="js/app.js?v=4.5"></script>
   <script src="js/settings.js?v=1.5"></script>
   <script src="js/reports.js?v=1.8"></script>
   <script src="js/item-memory.js?v=1.0"></script>
@@ -8395,6 +8416,32 @@
     });
   })();
   </script>
+  <script>
+function protectTranslationIcons() {
+
+    document.querySelectorAll(
+        '.material-symbols-outlined, .material-icons'
+    ).forEach(icon => {
+
+        icon.classList.add('notranslate');
+        icon.setAttribute('translate', 'no');
+
+    });
+
+}
+
+protectTranslationIcons();
+
+// Protect dynamically generated icons
+const translationObserver = new MutationObserver(
+    protectTranslationIcons
+);
+
+translationObserver.observe(document.body, {
+    childList: true,
+    subtree: true
+});
+</script>
   </body>
   </html>
 

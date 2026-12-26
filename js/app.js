@@ -29,7 +29,16 @@ function navigateTo(view, param = null) {
   if (salesViews.includes(view)) {
     toggleSalesDropdown(true);
   }
-  currentView = view;
+// Remember the current page
+try {
+    if (view !== 'login') {
+        sessionStorage.setItem('gst_last_page', view);
+    } else {
+        sessionStorage.removeItem('gst_last_page');
+    }
+} catch (error) {
+    console.warn('Page memory unavailable');
+}
   closeMobileMenu();
 
   // Handle Full-Bleed Login View vs Dashboard Chrome
@@ -275,12 +284,12 @@ function renderDashboard() {
       return `
         <tr class="hover:bg-surface-container-low transition-colors cursor-pointer group" onclick="navigateTo('invoice-detail', '${inv.id}')">
           <td class="py-3 px-space-md">
-            <span class="font-label-md text-on-surface group-hover:text-tertiary-container font-semibold">${inv.invoiceNumber}</span>
+            <span class="font-label-md text-on-surface group-hover:text-tertiary-container font-semibold">${escapeHtml(inv.internalReference || inv.invoiceNumber)}</span>
             <span class="block text-body-sm text-[11px] text-outline">${inv.issueDate}</span>
           </td>
           <td class="py-3 px-space-md">
-            <span class="font-label-md text-on-surface block truncate max-w-[180px]">${inv.customerName}</span>
-            <span class="font-mono text-[11px] text-outline">${inv.customerGstin || 'Unregistered'}</span>
+            <span class="font-label-md text-on-surface block truncate max-w-[180px]">${escapeHtml(inv.customerName)}</span>
+            <span class="font-mono text-[11px] text-outline">${escapeHtml(inv.customerGstin) || 'Unregistered'}</span>
           </td>
           <td class="py-3 px-space-md text-right font-tabular">
             <span class="font-label-md text-on-surface font-bold">${formatINR(inv.grandTotal)}</span>
@@ -469,7 +478,10 @@ function renderInvoicesList() {
           <td class="py-3.5 px-space-md" onclick="navigateTo('invoice-detail', '${inv.id}')">
             <div class="flex flex-col">
               <div class="flex items-center gap-1.5">
-                <span class="font-label-lg text-label-lg text-on-surface group-hover:text-tertiary-container font-semibold transition-colors">${inv.invoiceNumber}</span>
+                <span class="font-label-lg text-label-lg text-on-surface group-hover:text-tertiary-container font-semibold transition-colors">${inv.invoiceNumber.replace(
+    /^SSS\/INV\/2627\/(\d+)$/,
+    'SSS/INV/26-27/$1'
+)}</span>
                 <span class="bg-primary-container text-surface-container-lowest font-label-sm text-[9px] px-1.5 py-0.2 rounded uppercase font-bold tracking-wider">e-INV</span>
               </div>
               <span class="font-body-sm text-[11px] text-outline font-mono">IRN: ${inv.irn ? inv.irn.substring(0, 10) + '...' + inv.irn.substring(58) : 'Verified'}</span>
@@ -1200,17 +1212,24 @@ if (header) {
     if (prefixSelect) prefixSelect.value = 'EXP/26/';
     triggerToast('Switched to Export Invoice format (Zero-Rated / LUT)');
   } else {
-    if (prefixSelect) prefixSelect.value = 'INV-2026-';
+    if (prefixSelect) prefixSelect.value = 'SSS/INV/26-27/';
     triggerToast('Switched to Regular Tax Invoice format');
   }
 }
 
 function handlePrefixChange(prefix) {
-  const numInput = document.getElementById('create-inv-number');
-  if (!numInput) return;
-  let current = numInput.value.trim();
-  current = current.replace(/^(INV-2026-|GST\/26-27\/|EXP\/26\/|BOS\/26\/)/, '');
-  numInput.value = (prefix || '') + current;
+
+    const input = document.getElementById(
+        'create-inv-number'
+    );
+
+    if (!input) return;
+
+    const match = input.value.trim().match(/(\d+)$/);
+
+    const serial = match ? match[1] : '001';
+
+    input.value = (prefix || '') + serial;
 }
 
 function focusCustomerPicker() {
@@ -1546,156 +1565,308 @@ if (row && row.cells.length >= 10) {
 
 // Save & Generate Invoice Handler
 function submitCreateInvoice(isDraft = false) {
-  const prefixSelect = document.getElementById('create-inv-prefix');
-  const prefix = prefixSelect ? prefixSelect.value : '';
-  let rawNumber = document.getElementById('create-inv-number').value.trim() || window.gstStore.getNextInvoiceNumber();
-  let invNumber = rawNumber;
-  if (prefix && !rawNumber.startsWith(prefix)) {
-    invNumber = prefix + rawNumber;
-  }
 
-  const issueDate = document.getElementById('create-inv-date').value;
-  const dueDate = document.getElementById('create-inv-due-date').value;
-  
-  const custSelect = document.getElementById('create-inv-customer');
-  const custId = custSelect.value;
-  const cust = window.gstStore.customers.find(c => c.id === custId) || window.gstStore.customers[0];
-  
-  const isIntraState = cust.stateCode === window.gstStore.seller.stateCode;
-  const totals = recalculateCreateInvoice();
+    // ==========================================
+    // INVOICE NUMBER - PREVENT DUPLICATE PREFIX
+    // ==========================================
 
-  const formattedItems = activeCreateInvoiceItems.map((it, idx) => {
-    const qty = parseFloat(it.quantity) || 1;
-    const rate = parseFloat(it.rate) || 0;
-    const discPercent = parseFloat(it.discountPercent) || 0;
-    const gst = it.gstRate !== undefined ? parseFloat(it.gstRate) : 18;
-    const taxType = it.taxType || 'Exclusive';
+    const rawNumber =
+        document.getElementById('create-inv-number').value.trim()
+        || window.gstStore.getNextInvoiceNumber();
 
-    let gross = qty * rate;
-    let disc = gross * (discPercent / 100);
-    let taxable = 0;
-    let gstAmt = 0;
+    const match = rawNumber.match(/(\d+)$/);
 
-    if (taxType === 'Inclusive') {
-      let eff = gross - disc;
-      taxable = eff / (1 + (gst / 100));
-      gstAmt = eff - taxable;
-    } else {
-      taxable = gross - disc;
-      gstAmt = taxable * (gst / 100);
+    if (!match) {
+        triggerToast('Invalid invoice number');
+        return;
     }
 
-    return {
-      id: `item-${idx + 1}`,
-      name: it.name || 'Goods / Service Item',
-      description: it.description || '',
-      hsn: it.hsn || '998315',
-      quantity: qty,
-      unit: it.unit || 'Unit',
-      rate: rate,
-      taxType: taxType,
-      discountPercent: discPercent,
-      taxableAmount: taxable,
-      gstRate: gst,
-      cgstRate: isIntraState ? gst / 2 : 0,
-      sgstRate: isIntraState ? gst / 2 : 0,
-      igstRate: isIntraState ? 0 : gst,
-      cgstAmount: isIntraState ? gstAmt / 2 : 0,
-      sgstAmount: isIntraState ? gstAmt / 2 : 0,
-      igstAmount: isIntraState ? 0 : gstAmt,
-      total: taxable + gstAmt
+    const serialNumber = match[1];
+
+    const docTypeRadio = document.querySelector(
+        'input[name="create-doc-type"]:checked'
+    );
+
+    let prefix = 'SSS/INV/2627/';
+    let referencePrefix = 'SSS/INV/26-27/';
+    let selectedDocType = 'TAX INVOICE';
+
+    if (docTypeRadio?.value === 'bill-of-supply') {
+
+        prefix = 'BOS/26/';
+        referencePrefix = prefix;
+        selectedDocType = 'BILL OF SUPPLY';
+
+    } else if (docTypeRadio?.value === 'export-invoice') {
+
+        prefix = 'EXP/26/';
+        referencePrefix = prefix;
+        selectedDocType = 'EXPORT INVOICE';
+
+    }
+
+    const invNumber = prefix + serialNumber;
+
+    const internalReference =
+        referencePrefix + serialNumber;
+
+    if (invNumber.length > 16) {
+        triggerToast('Invoice number exceeds 16 characters');
+        return;
+    }
+
+    if (window.gstStore.invoices.some(
+        inv => inv.invoiceNumber === invNumber
+    )) {
+        triggerToast('Invoice number already exists');
+        return;
+    }
+
+    // ==========================================
+    // INVOICE DATE AND CUSTOMER
+    // ==========================================
+
+    const issueDate = document.getElementById(
+        'create-inv-date'
+    ).value;
+
+    const dueDate = document.getElementById(
+        'create-inv-due-date'
+    ).value;
+
+    const custSelect = document.getElementById(
+        'create-inv-customer'
+    );
+
+    const custId = custSelect.value;
+
+    const cust = window.gstStore.customers.find(
+        c => c.id === custId
+    );
+
+    if (!cust) {
+        triggerToast('Please select a buyer');
+        return;
+    }
+
+    const isIntraState =
+        cust.stateCode === window.gstStore.seller.stateCode;
+
+    const totals = recalculateCreateInvoice();
+
+    // ==========================================
+    // INVOICE ITEMS
+    // ==========================================
+
+    const formattedItems = activeCreateInvoiceItems.map(
+        (it, idx) => {
+
+            const qty = parseFloat(it.quantity) || 1;
+            const rate = parseFloat(it.rate) || 0;
+            const discPercent = parseFloat(it.discountPercent) || 0;
+
+            const gst = it.gstRate !== undefined
+                ? parseFloat(it.gstRate)
+                : 18;
+
+            const taxType = it.taxType || 'Exclusive';
+
+            let gross = qty * rate;
+            let disc = gross * (discPercent / 100);
+            let taxable = 0;
+            let gstAmt = 0;
+
+            if (taxType === 'Inclusive') {
+
+                let eff = gross - disc;
+
+                taxable = eff / (1 + gst / 100);
+                gstAmt = eff - taxable;
+
+            } else {
+
+                taxable = gross - disc;
+                gstAmt = taxable * (gst / 100);
+
+            }
+
+            return {
+                id: `item-${idx + 1}`,
+                name: it.name || 'Goods / Service Item',
+                description: it.description || '',
+                hsn: it.hsn || '998315',
+                quantity: qty,
+                unit: it.unit || 'Unit',
+                rate: rate,
+                taxType: taxType,
+                discountPercent: discPercent,
+                taxableAmount: taxable,
+                gstRate: gst,
+
+                cgstRate: isIntraState ? gst / 2 : 0,
+                sgstRate: isIntraState ? gst / 2 : 0,
+                igstRate: isIntraState ? 0 : gst,
+
+                cgstAmount: isIntraState ? gstAmt / 2 : 0,
+                sgstAmount: isIntraState ? gstAmt / 2 : 0,
+                igstAmount: isIntraState ? 0 : gstAmt,
+
+                total: taxable + gstAmt
+            };
+
+        }
+    );
+
+    // ==========================================
+    // CREATE INVOICE OBJECT
+    // ==========================================
+
+    const newInvoice = {
+
+        id: invNumber,
+        invoiceNumber: invNumber,
+        internalReference: internalReference,
+
+        docType: selectedDocType,
+        docCategory: 'ORIGINAL FOR RECIPIENT',
+
+        issueDate: issueDate,
+
+        issueTime: new Date().toLocaleTimeString(
+            'en-US',
+            {
+                hour: '2-digit',
+                minute: '2-digit'
+            }
+        ),
+
+        dueDate: dueDate,
+
+        customerId: cust.id,
+        customerName: cust.name,
+        customerGstin: cust.gstin,
+        customerAddress: cust.address,
+
+        dispatchAddress: window.activeCustomDispatchAddress
+            ? window.activeCustomDispatchAddress.fullText
+            : (
+                cust.dispatchAddress ||
+                window.gstStore.seller.address
+            ),
+
+        shippingAddress: window.activeCustomShippingAddress
+            ? window.activeCustomShippingAddress.fullText
+            : cust.address,
+
+        consigneeName: window.activeCustomShippingAddress
+            ? window.activeCustomShippingAddress.name
+            : cust.name,
+
+        consigneeGstin: window.activeCustomShippingAddress
+            ? (
+                window.activeCustomShippingAddress.gstin ||
+                cust.gstin
+            )
+            : cust.gstin,
+
+        consigneeAddress: window.activeCustomShippingAddress
+            ? window.activeCustomShippingAddress.fullText
+            : cust.address,
+
+        consigneeState: window.activeCustomShippingAddress
+            ? window.activeCustomShippingAddress.state
+            : cust.state,
+
+        placeOfSupply: `${cust.stateCode} - ${cust.state}`,
+        stateCode: cust.stateCode,
+
+        reverseCharge: 'No',
+
+        vehicleNumber: document.getElementById(
+            'create-inv-vehicle-number'
+        )?.value.trim() || '',
+
+        transportMode: document.getElementById(
+            'create-inv-transport-mode'
+        )?.value || '',
+
+        salesPerson: document.getElementById(
+            'create-inv-sales-person'
+        )?.value.trim() || '',
+
+        isEInvoiced: false,
+        irn: '',
+
+        status: isDraft ? 'DRAFT' : 'UNPAID',
+
+        items: formattedItems,
+
+        taxableSubtotal: totals.taxableSubtotal,
+
+        cgstTotal: totals.cgstTotal,
+        sgstTotal: totals.sgstTotal,
+        igstTotal: totals.igstTotal,
+
+        roundOff: totals.roundOff,
+
+        grandTotal: totals.grandTotal,
+        amountInWords: totals.words,
+
+        paidAmount: 0,
+        dueAmount: totals.grandTotal,
+
+        settlementDetails: null,
+
+        terms: document.getElementById(
+            'create-inv-terms'
+        )?.value || '1. Payment due within 15 days.'
+
     };
-  });
 
-  const docTypeRadio = document.querySelector('input[name="create-doc-type"]:checked');
-  let selectedDocType = 'TAX INVOICE';
-  if (docTypeRadio) {
-    if (docTypeRadio.value === 'bill-of-supply') selectedDocType = 'BILL OF SUPPLY';
-    else if (docTypeRadio.value === 'export-invoice') selectedDocType = 'EXPORT INVOICE';
-  }
+    // ==========================================
+    // ADDITIONAL INVOICE DETAILS
+    // ==========================================
 
-  const newInvoice = {
-    id: invNumber,
-    invoiceNumber: invNumber,
-    docType: selectedDocType,
-    docCategory: 'ORIGINAL FOR RECIPIENT',
-    issueDate: issueDate,
-    issueTime: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
-    dueDate: dueDate,
-    customerId: cust.id,
-    customerName: cust.name,
-    customerGstin: cust.gstin,
-    customerAddress: cust.address,
-    dispatchAddress: window.activeCustomDispatchAddress ? window.activeCustomDispatchAddress.fullText : (cust.dispatchAddress || window.gstStore.seller.address),
-    shippingAddress: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.fullText : cust.address,
-    consigneeName: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.name : cust.name,
-    consigneeGstin: window.activeCustomShippingAddress ? (window.activeCustomShippingAddress.gstin || cust.gstin) : cust.gstin,
-    consigneeAddress: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.fullText : cust.address,
-    consigneeState: window.activeCustomShippingAddress ? window.activeCustomShippingAddress.state : cust.state,
-    placeOfSupply: `${cust.stateCode} - ${cust.state}`,
-   stateCode: cust.stateCode,
+    Object.assign(
+        newInvoice,
+        getAdditionalInvoiceData()
+    );
 
-reverseCharge: 'No',
+    const supply = getInvoiceSupply(cust);
 
-vehicleNumber: document.getElementById(
-    'create-inv-vehicle-number'
-)?.value.trim() || '',
+    newInvoice.placeOfSupply =
+        supply.code + ' - ' + supply.name;
 
-transportMode: document.getElementById(
-    'create-inv-transport-mode'
-)?.value || '',
+    newInvoice.placeOfSupplyCode = supply.code;
 
-salesPerson: document.getElementById(
-    'create-inv-sales-person'
-)?.value.trim() || '',
-    isEInvoiced: true,
-    irn: window.gstStore.generateIrnHash(),
-    status: isDraft ? 'DRAFT' : 'UNPAID',
-    items: formattedItems,
-    taxableSubtotal: totals.taxableSubtotal,
-    cgstTotal: totals.cgstTotal,
-    sgstTotal: totals.sgstTotal,
-    igstTotal: totals.igstTotal,
-    roundOff: totals.roundOff,
-    grandTotal: totals.grandTotal,
-    amountInWords: totals.words,
-    paidAmount: 0,
-    dueAmount: totals.grandTotal,
-    settlementDetails: null,
-    terms: document.getElementById('create-inv-terms') ? document.getElementById('create-inv-terms').value : '1. Payment due within 15 days.'
-  };
+    // ==========================================
+    // SAVE INVOICE
+    // ==========================================
 
- Object.assign(
-    newInvoice,
-    getAdditionalInvoiceData()
-);
+    window.gstStore.addInvoice(newInvoice);
 
-const supply = getInvoiceSupply(cust);
+    activeCreateInvoiceItems = [];
 
-newInvoice.placeOfSupply = supply.code +
-    ' - ' + supply.name;
+    window.activeCustomDispatchAddress = null;
+    window.activeCustomShippingAddress = null;
 
-newInvoice.placeOfSupplyCode = supply.code;
+    resetAddressPreviews();
 
-window.gstStore.addInvoice(newInvoice);
-  activeCreateInvoiceItems = [];
-  window.activeCustomDispatchAddress = null;
-  window.activeCustomShippingAddress = null;
-  resetAddressPreviews();
+    triggerToast(
+        isDraft
+            ? `Draft ${invNumber} saved`
+            : `Invoice ${invNumber} saved successfully`
+    );
 
-  triggerToast(isDraft ? `Draft ${invNumber} saved` : `Invoice ${invNumber} generated in structured GST format!`);
-  renderInvoicesList();
-  renderDashboard();
-  navigateTo('invoice-detail', newInvoice.id);
+    renderInvoicesList();
+    renderDashboard();
+
+    navigateTo(
+        'invoice-detail',
+        newInvoice.id
+    );
+
 }
-
-// AI Autofill callback
-window.populateCreateFormWithItems = function(items) {
-  activeCreateInvoiceItems = items;
-  renderCreateInvoiceItems();
-  triggerToast(`Added ${items.length} item(s) from AI Copilot`);
-};
-
 // ==========================================
 // 4. INVOICE DETAIL VIEW (HIGH-STRUCTURE TAX INVOICE)
 // ==========================================
@@ -8676,36 +8847,126 @@ window.addEventListener('DOMContentLoaded', async () => {
   if (typeof initSupabaseBackend === 'function') {
     initSupabaseBackend();
   }
-  navigateTo('login', 'LOGIN_OTP');
-  if (authClient) {
-    try {
-      const { data, error } = await authClient.auth.getSession();
-      if (error) throw error;
-      if (data.session) {
-        const { data: verified, error: userError } = await authClient.auth.getUser();
-        if (!userError && verified.user) {
-          gstAuthSession = data.session;
-          const identifier = verified.user.email || verified.user.phone;
-          setActiveAuthUser({ id: verified.user.id, name: identifier,
-            email: identifier, mobile: verified.user.phone || '', role: 'User' });
-          navigateTo('dashboard');
-        }
-      }
-    } catch (error) {
-      triggerToast('Session unavailable. Please sign in again.');
-    }
-    authClient.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') {
-        gstAuthSession = null;
-        localStorage.removeItem('gst_active_user');
-        navigateTo('login', 'LOGIN_OTP');
-      } else if (event === 'TOKEN_REFRESHED' && gstAuthSession) {
-        gstAuthSession = session;
-      }
-    });
-  }
-});
+  // Restore authentication before displaying any page
 
+try {
+    gstAuthSession = null;
+
+    if (authClient) {
+
+        const { data, error } =
+            await authClient.auth.getSession();
+
+        if (error) throw error;
+
+        if (data.session) {
+
+            const { data: verified, error: userError } =
+                await authClient.auth.getUser();
+
+            if (userError) throw userError;
+
+            if (verified.user) {
+
+                gstAuthSession = data.session;
+
+                const identifier =
+                    verified.user.email || verified.user.phone;
+
+                setActiveAuthUser({
+                    id: verified.user.id,
+                    name: identifier,
+                    email: identifier,
+                    mobile: verified.user.phone || '',
+                    role: 'User'
+                });
+            }
+        }
+    }
+
+} catch (error) {
+
+    gstAuthSession = null;
+    console.error('Session restore failed:', error);
+
+} finally {
+
+    try {
+
+        if (gstAuthSession) {
+
+            const allowedPages = [
+                'dashboard',
+                'invoices',
+                'quotations',
+                'payment-receipts',
+                'refund-vouchers',
+                'tds-vouchers',
+                'proforma',
+                'delivery-challans',
+                'ewaybills',
+                'ledgers',
+                'purchases',
+                'banking',
+                'inventory',
+                'reports',
+                'settings'
+            ];
+
+            let lastPage = 'dashboard';
+
+            try {
+                lastPage = sessionStorage.getItem(
+                    'gst_last_page'
+                ) || 'dashboard';
+            } catch (error) {}
+
+            navigateTo(
+                allowedPages.includes(lastPage)
+                    ? lastPage
+                    : 'dashboard'
+            );
+
+        } else {
+
+            navigateTo('login', 'LOGIN_OTP');
+
+        }
+
+    } finally {
+
+        document.documentElement.classList.remove(
+            'gst-auth-loading'
+        );
+
+    }
+  }
+
+
+// Monitor authentication changes
+if (authClient) {
+
+    authClient.auth.onAuthStateChange((event, session) => {
+
+        if (event === 'SIGNED_OUT') {
+
+            gstAuthSession = null;
+
+            localStorage.removeItem('gst_active_user');
+            sessionStorage.removeItem('gst_last_page');
+
+            navigateTo('login', 'LOGIN_OTP');
+
+        } else if (event === 'TOKEN_REFRESHED' && gstAuthSession) {
+
+            gstAuthSession = session;
+
+        }
+
+    });
+
+}
+});
 // ==============================================
 // APP TYPOGRAPHY ENGINE: INTER PERMANENT STANDARD
 // ==============================================
@@ -8738,196 +8999,179 @@ let isBankingChartHidden = false;
 // ==============================================
 
 function renderBankingChart(metrics) {
-  const svg = document.getElementById('banking-trend-svg');
-  const datesContainer = document.getElementById('banking-chart-dates');
-  if (!svg) return;
 
-  const bankBal = (metrics && typeof metrics.bankBalance === 'number') ? metrics.bankBalance : 0;
-  const cashBal = (metrics && typeof metrics.cashInHand === 'number') ? metrics.cashInHand : 0;
-  const range = activeBankingRange || '30';
+    const svg = document.getElementById('banking-trend-svg');
 
-  // 1. Generate dates based on selected range
-  let dates = [];
-  if (range === '90') {
-    dates = ['15 Aug', '22 Aug', '29 Aug', '05 Sep', '12 Sep', '19 Sep', '26 Sep', '03 Oct', '10 Oct', '17 Oct', '24 Oct', '31 Oct', '07 Nov', '13 Nov'];
-  } else if (range === '365') {
-    dates = ['Nov 25', 'Dec 25', 'Jan 26', 'Feb 26', 'Mar 26', 'Apr 26', 'May 26', 'Jun 26', 'Jul 26', 'Aug 26', 'Sep 26', 'Oct 26', 'Nov 26'];
-  } else {
-    // 30 days default matching GST Billing UI
-    dates = ['16 Oct', '18 Oct', '20 Oct', '22 Oct', '24 Oct', '26 Oct', '28 Oct', '30 Oct', '01 Nov', '03 Nov', '05 Nov', '07 Nov', '09 Nov', '11 Nov', '13 Nov'];
-  }
+    const datesContainer = document.getElementById(
+        'banking-chart-dates'
+    );
 
-  if (datesContainer) {
-    datesContainer.innerHTML = dates.map(d => `<span>${d}</span>`).join('');
-  }
+    if (!svg) return;
 
-  // 2. Dynamic Y-Axis Scaling & Clean Currency Formatter
-  const peak = Math.max(bankBal, cashBal);
-  let maxVal = 2;
-  let isCurrencyLakh = false;
+    const bankBalance = Number(metrics?.bankBalance) || 0;
+    const cashBalance = Number(metrics?.cashInHand) || 0;
 
-  if (peak > 0) {
-    if (peak <= 50000) {
-      maxVal = 50000;
-    } else if (peak <= 100000) {
-      maxVal = 100000;
-    } else if (peak <= 250000) {
-      maxVal = 250000;
-    } else if (peak <= 500000) {
-      maxVal = 500000;
-    } else if (peak <= 1000000) {
-      maxVal = 1000000;
-    } else {
-      maxVal = Math.ceil(peak * 1.25 / 100000) * 100000;
+    const width = Math.max(300, svg.clientWidth || 800);
+    const height = 280;
+
+    svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+
+    const left = 82;
+    const right = width - 24;
+    const top = 34;
+    const bottom = 224;
+
+    const plotWidth = right - left;
+    const plotHeight = bottom - top;
+
+    const peak = Math.max(
+        Math.abs(bankBalance),
+        Math.abs(cashBalance),
+        1000
+    );
+
+    const step = Math.pow(
+        10,
+        Math.floor(Math.log10(peak / 4))
+    );
+
+    const tickStep = Math.ceil(peak / 4 / step) * step;
+    const max = Math.ceil(peak / tickStep) * tickStep;
+
+    const min = Math.min(bankBalance, cashBalance) < 0
+        ? -max
+        : 0;
+
+    const getY = value =>
+        top + (max - value) / (max - min) * plotHeight;
+
+    const zeroY = getY(0);
+
+    const currency = value =>
+        new Intl.NumberFormat('en-IN', {
+            style: 'currency',
+            currency: 'INR',
+            maximumFractionDigits: 2
+        }).format(value);
+
+    const bankX = left + plotWidth * 0.28;
+    const cashX = left + plotWidth * 0.72;
+
+    const barWidth = Math.min(110, plotWidth * 0.22);
+
+    let grid = '';
+
+    for (let i = 0; i <= 4; i++) {
+
+        const value = max - (max - min) * i / 4;
+        const y = getY(value);
+
+        grid += `
+            <line
+                x1="${left}"
+                y1="${y}"
+                x2="${right}"
+                y2="${y}"
+                stroke="currentColor"
+                stroke-opacity="0.10"
+                stroke-dasharray="4 5"
+            />
+
+            <text
+                x="${left - 12}"
+                y="${y + 4}"
+                text-anchor="end"
+                font-size="11"
+                fill="currentColor"
+                opacity="0.65"
+            >
+                ${currency(value)}
+            </text>
+        `;
     }
-    isCurrencyLakh = true;
-  } else {
-    maxVal = 2; // Default scale in GST Billing when 0
-  }
 
-  function formatYLabel(val) {
-    if (val === 0) return '\u20B9 0';
-    if (!isCurrencyLakh) {
-      return '\u20B9 ' + (val % 1 === 0 ? val : val.toFixed(1));
+    const drawBar = (value, x, color, label) => {
+
+        const valueY = getY(value);
+        const barY = Math.min(zeroY, valueY);
+        const barHeight = Math.max(2, Math.abs(zeroY - valueY));
+
+        return `
+            <rect
+                x="${x - barWidth / 2}"
+                y="${barY}"
+                width="${barWidth}"
+                height="${barHeight}"
+                rx="6"
+                fill="${color}"
+                class="banking-balance-bar"
+            >
+                <title>${label}: ${currency(value)}</title>
+            </rect>
+
+            <text
+                x="${x}"
+                y="${value >= 0 ? valueY - 10 : valueY + 15}"
+                text-anchor="middle"
+                font-size="12"
+                font-weight="700"
+                fill="currentColor"
+            >
+                ${currency(value)}
+            </text>
+
+            <text
+                x="${x}"
+                y="256"
+                text-anchor="middle"
+                font-size="12"
+                font-weight="500"
+                fill="currentColor"
+            >
+                ${label}
+            </text>
+        `;
+    };
+
+    svg.innerHTML = `
+        ${grid}
+
+        ${drawBar(
+            bankBalance,
+            bankX,
+            '#C9A45C',
+            'Bank balance'
+        )}
+
+        ${drawBar(
+            cashBalance,
+            cashX,
+            '#059669',
+            'Cash in hand'
+        )}
+    `;
+
+    if (datesContainer) {
+        datesContainer.textContent = '';
+        datesContainer.style.display = 'none';
     }
-    if (val >= 10000000) return '\u20B9 ' + (val / 10000000).toFixed(1) + ' Cr';
-    if (val >= 100000) return '\u20B9 ' + (val / 100000).toFixed(val % 100000 === 0 ? 0 : 1) + 'L';
-    if (val >= 1000) return '\u20B9 ' + (val / 1000).toFixed(val % 1000 === 0 ? 0 : 1) + 'K';
-    return '\u20B9 ' + val;
-  }
 
-  const yLabels = [
-    { y: 22, val: maxVal },
-    { y: 49, val: maxVal * 0.75 },
-    { y: 76, val: maxVal * 0.50 },
-    { y: 103, val: maxVal * 0.25 },
-    { y: 130, val: 0 }
-  ];
+    if (!renderBankingChart.resizeObserver) {
 
-  // 3. Grid Coordinates
-  const leftX = 52;
-  const rightX = 720;
-  const topY = 22;
-  const baseY = 130;
-  const chartHeight = baseY - topY; // 108
-  const n = dates.length;
-  const stepX = (rightX - leftX) / (n - 1);
+        renderBankingChart.resizeObserver =
+            new ResizeObserver(() => {
 
-  // 4. Multipliers for realistic corporate treasury progression
-  const bankMultipliers = [0.45, 0.48, 0.42, 0.52, 0.58, 0.54, 0.62, 0.70, 0.68, 0.75, 0.82, 0.88, 0.92, 0.96, 1.0];
-  const cashMultipliers = [0.15, 0.12, 0.18, 0.14, 0.20, 0.16, 0.24, 0.20, 0.26, 0.22, 0.28, 0.24, 0.30, 0.25, 1.0];
+                if (svg.clientWidth > 0) {
+                    renderBankingChart(
+                        window.gstStore.getBankingMetrics()
+                    );
+                }
 
-  const bankPoints = [];
-  const cashPoints = [];
+            });
 
-  for (let i = 0; i < n; i++) {
-    const x = leftX + i * stepX;
-    
-    // Bank Point
-    let bVal = 0;
-    if (bankBal > 0) {
-      const mult = bankMultipliers[Math.min(i, bankMultipliers.length - 1)];
-      bVal = bankBal * mult;
+        renderBankingChart.resizeObserver.observe(svg);
     }
-    const bFraction = isCurrencyLakh ? Math.min(bVal / maxVal, 1) : 0;
-    const bY = baseY - bFraction * chartHeight;
-    bankPoints.push({ x, y: bY, val: bVal, date: dates[i] });
-
-    // Cash Point
-    let cVal = 0;
-    if (cashBal > 0) {
-      const mult = cashMultipliers[Math.min(i, cashMultipliers.length - 1)];
-      cVal = cashBal * mult;
-    }
-    const cFraction = isCurrencyLakh ? Math.min(cVal / maxVal, 1) : 0;
-    const cY = baseY - cFraction * chartHeight;
-    cashPoints.push({ x, y: cY, val: cVal, date: dates[i] });
-  }
-
-  // Smooth Bezier Spline
-  function buildSmoothBezier(pts) {
-    if (!pts || pts.length === 0) return '';
-    let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[i === 0 ? 0 : i - 1];
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      const p3 = pts[i + 2] || p2;
-
-      const cp1x = p1.x + (p2.x - p0.x) / 6;
-      const cp1y = p1.y + (p2.y - p0.y) / 6;
-      const cp2x = p2.x - (p3.x - p1.x) / 6;
-      const cp2y = p2.y - (p3.y - p1.y) / 6;
-
-      d += ` C ${cp1x.toFixed(1)} ${cp1y.toFixed(1)}, ${cp2x.toFixed(1)} ${cp2y.toFixed(1)}, ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
-    }
-    return d;
-  }
-
-  const bankLinePath = buildSmoothBezier(bankPoints);
-  const bankAreaPath = `${bankLinePath} L ${bankPoints[n-1].x.toFixed(1)} ${baseY} L ${bankPoints[0].x.toFixed(1)} ${baseY} Z`;
-
-  const cashLinePath = buildSmoothBezier(cashPoints);
-  const cashAreaPath = `${cashLinePath} L ${cashPoints[n-1].x.toFixed(1)} ${baseY} L ${cashPoints[0].x.toFixed(1)} ${baseY} Z`;
-
-  // Render SVG
-  svg.innerHTML = `
-    <defs>
-      <!-- Bank Gradient Area Fill -->
-      <linearGradient id="bankBalanceGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#4f46e5" stop-opacity="0.25" />
-        <stop offset="60%" stop-color="#4f46e5" stop-opacity="0.05" />
-        <stop offset="100%" stop-color="#4f46e5" stop-opacity="0.00" />
-      </linearGradient>
-
-      <!-- Cash Gradient Area Fill -->
-      <linearGradient id="cashBalanceGrad" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#10b981" stop-opacity="0.22" />
-        <stop offset="60%" stop-color="#10b981" stop-opacity="0.04" />
-        <stop offset="100%" stop-color="#10b981" stop-opacity="0.00" />
-      </linearGradient>
-    </defs>
-
-    <!-- Dashed Horizontal Grid Lines -->
-    ${yLabels.map(item => `
-      <line x1="${leftX}" y1="${item.y}" x2="${rightX}" y2="${item.y}" stroke="${item.y === baseY ? '#cbd5e1' : '#e2e8f0'}" stroke-width="${item.y === baseY ? '1.5' : '1'}" stroke-dasharray="${item.y === baseY ? 'none' : '4 4'}" />
-    `).join('')}
-
-    <!-- Crisp Y-Axis Labels with \u20B9 (Rupee) Symbol -->
-    ${yLabels.map(item => `
-      <text x="44" y="${item.y + 3.5}" text-anchor="end" font-size="10" font-weight="600" fill="#64748b" font-family="'Inter', sans-serif">${formatYLabel(item.val)}</text>
-    `).join('')}
-
-    <!-- Cash Curve (Green) -->
-    ${cashBal > 0 ? `
-      <path d="${cashAreaPath}" fill="url(#cashBalanceGrad)" />
-      <path d="${cashLinePath}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-      <circle cx="${cashPoints[n-1].x.toFixed(1)}" cy="${cashPoints[n-1].y.toFixed(1)}" r="4.5" fill="#10b981" stroke="#ffffff" stroke-width="2" />
-    ` : `
-      <line x1="${leftX}" y1="${baseY}" x2="${rightX}" y2="${baseY}" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-opacity="0.6" />
-    `}
-
-    <!-- Bank Curve (Indigo) -->
-    ${bankBal > 0 ? `
-      <path d="${bankAreaPath}" fill="url(#bankBalanceGrad)" />
-      <path d="${bankLinePath}" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
-      
-      <!-- Interactive Data Points -->
-      ${bankPoints.map((p, idx) => `
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${idx === n - 1 ? '5' : '3.5'}" fill="${idx === n - 1 ? '#4f46e5' : '#ffffff'}" stroke="#4f46e5" stroke-width="2.5" class="transition-transform hover:scale-150 cursor-pointer">
-          <title>${p.date} • Bank: ${formatINR(p.val)}</title>
-        </circle>
-      `).join('')}
-
-      <!-- Pulsing Beacon on Current Balance -->
-      <circle cx="${bankPoints[n-1].x.toFixed(1)}" cy="${bankPoints[n-1].y.toFixed(1)}" r="9" fill="none" stroke="#6366f1" stroke-width="1.5">
-        <animate attributeName="r" values="5;12;5" dur="2s" repeatCount="indefinite" />
-        <animate attributeName="stroke-opacity" values="0.8;0;0.8" dur="2s" repeatCount="indefinite" />
-      </circle>
-    ` : `
-      <line x1="${leftX}" y1="${baseY - 1}" x2="${rightX}" y2="${baseY - 1}" stroke="#6366f1" stroke-width="2" stroke-linecap="round" stroke-opacity="0.6" />
-    `}
-  `;
 }
 
 function renderBankingView() {

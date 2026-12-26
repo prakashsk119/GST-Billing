@@ -1964,16 +1964,23 @@ class GSTStore {
     return this.invoices.find(inv => inv.id === id || inv.invoiceNumber === id) || this.invoices[0];
   }
 
-  getNextInvoiceNumber() {
-    const nums = this.invoices
-      .map(inv => {
-        const m = inv.invoiceNumber.match(/INV-2026-(\d+)/);
-        return m ? parseInt(m[1], 10) : 0;
-      })
-      .filter(n => !isNaN(n));
-    const maxNum = nums.length > 0 ? Math.max(...nums) : 90;
-    return `INV-2026-${String(maxNum + 1).padStart(3, '0')}`;
-  }
+ getNextInvoiceNumber() {
+
+    const prefix = 'SSS/INV/26-27/';
+
+    const numbers = this.invoices.map(inv => {
+
+        const match = String(inv.invoiceNumber || '')
+            .match(/(\d+)$/);
+
+        return match ? Number(match[1]) : 0;
+
+    });
+
+    const next = Math.max(0, ...numbers) + 1;
+
+    return prefix + String(next).padStart(3, '0');
+}
 
   generateIrnHash() {
     const chars = '0123456789abcdef';
@@ -1985,9 +1992,6 @@ class GSTStore {
   }
 
   addInvoice(newInv) {
-    if (!newInv.irn) {
-      newInv.irn = this.generateIrnHash();
-    }
     this.invoices.unshift(newInv);
     this.activeInvoiceId = newInv.id;
     this.saveToStorage();
